@@ -285,6 +285,188 @@
       animation: trophyGlow 2.4s ease-in-out infinite;
     }
 
+    /* ===== PART 1: Living Atmosphere, Pet Idle Motion & Sleepy Mode ===== */
+    .ambient-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+      border-radius: inherit;
+    }
+
+    .ambient-dot {
+      position: absolute;
+      border-radius: 9999px;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    @keyframes fireflyDrift {
+      0% { transform: translate(0, 0) scale(0.7); opacity: 0; }
+      20% { opacity: 0.85; }
+      50% { transform: translate(12px, -22px) scale(1.1); opacity: 0.95; }
+      80% { opacity: 0.7; }
+      100% { transform: translate(-8px, -44px) scale(0.6); opacity: 0; }
+    }
+
+    @keyframes sparkGlint {
+      0%, 72%, 100% { opacity: 0; transform: scale(0.5) rotate(0deg); }
+      78% { opacity: 0.95; transform: scale(1.25) rotate(20deg); }
+      84% { opacity: 0.25; transform: scale(0.8) rotate(35deg); }
+      89% { opacity: 1; transform: scale(1.15) rotate(45deg); }
+    }
+
+    @keyframes pearlFloat {
+      0% { transform: translate(0, 6px) scale(0.65); opacity: 0; }
+      25% { opacity: 0.8; }
+      65% { transform: translate(-10px, -24px) scale(1.05); opacity: 0.9; }
+      100% { transform: translate(6px, -50px) scale(0.55); opacity: 0; }
+    }
+
+    .ambient-firefly {
+      animation: fireflyDrift 6.5s ease-in-out infinite;
+    }
+
+    .ambient-spark {
+      animation: sparkGlint 4.2s ease-in-out infinite;
+      border-radius: 2px;
+    }
+
+    .ambient-pearl {
+      animation: pearlFloat 7.2s ease-in-out infinite;
+    }
+
+    @keyframes petBreathe {
+      0%, 100% { transform: translateY(0) scale(1, 1); }
+      50% { transform: translateY(-4px) scale(1.025, 0.985); }
+    }
+
+    .pet-breathe-rocky {
+      animation: petBreathe 3.4s ease-in-out 0s infinite;
+    }
+    .pet-breathe-riley {
+      animation: petBreathe 3.7s ease-in-out 1.1s infinite;
+    }
+    .pet-breathe-nellie {
+      animation: petBreathe 3.5s ease-in-out 2.1s infinite;
+    }
+
+    /* Sky Mode Overlays */
+    .sky-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      transition: background 0.6s ease, opacity 0.6s ease;
+    }
+
+    body[data-sky="day"] .sky-overlay {
+      background: transparent;
+    }
+
+    body[data-sky="dusk"] .sky-overlay {
+      background: linear-gradient(180deg, rgba(124, 58, 237, 0.20) 0%, rgba(234, 88, 12, 0.22) 55%, rgba(15, 23, 42, 0.38) 100%);
+    }
+    body[data-sky="dusk"] .ambient-firefly { animation-duration: 9.5s; }
+    body[data-sky="dusk"] .ambient-spark { animation-duration: 6.2s; }
+    body[data-sky="dusk"] .ambient-pearl { animation-duration: 10s; }
+
+    body[data-sky="sleepy"] {
+      filter: brightness(0.84) saturate(0.85);
+    }
+    body[data-sky="sleepy"] .sky-overlay {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.56) 0%, rgba(30, 27, 75, 0.52) 55%, rgba(2, 6, 23, 0.68) 100%);
+    }
+    body[data-sky="sleepy"] .ambient-firefly { animation-duration: 12s; opacity: 0.45; }
+    body[data-sky="sleepy"] .ambient-spark { animation-duration: 9s; opacity: 0.35; }
+    body[data-sky="sleepy"] .ambient-pearl { animation-duration: 13s; opacity: 0.45; }
+    body[data-sky="sleepy"] .pet-breathe-rocky,
+    body[data-sky="sleepy"] .pet-breathe-riley,
+    body[data-sky="sleepy"] .pet-breathe-nellie {
+      animation-duration: 5.8s;
+    }
+    body[data-sky="sleepy"] .animate-egg-wobble {
+      animation-duration: 4.5s;
+    }
+
+    @keyframes zzzFloat {
+      0% { transform: translate(0, 6px) scale(0.7); opacity: 0; }
+      25% { opacity: 0.9; }
+      100% { transform: translate(18px, -38px) scale(1.15); opacity: 0; }
+    }
+
+    .zzz-bubble {
+      position: absolute;
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: #c7d2fe;
+      text-shadow: 0 2px 6px rgba(15, 23, 42, 0.85);
+      pointer-events: none;
+      z-index: 7;
+      animation: zzzFloat 3.6s ease-in-out infinite;
+    }
+
+    /* Praise / Cheer burst & joyful wobble */
+    @keyframes cheerWobble {
+      0% { transform: scale(1) rotate(0deg); }
+      18% { transform: scale(1.14, 0.92) rotate(-9deg); }
+      38% { transform: scale(0.95, 1.12) rotate(9deg); }
+      58% { transform: scale(1.08, 0.96) rotate(-6deg); }
+      78% { transform: scale(1.02) rotate(4deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    .animate-cheer-wobble {
+      animation: cheerWobble 0.68s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes cheerSpeck {
+      0% { transform: translate(0, 0) scale(0.5) rotate(0deg); opacity: 1; }
+      100% { transform: translate(var(--cx, 0px), var(--cy, -70px)) scale(1.15) rotate(var(--cr, 180deg)); opacity: 0; }
+    }
+
+    .cheer-speck {
+      position: absolute;
+      pointer-events: none;
+      z-index: 30;
+      animation: cheerSpeck 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Clean z-index stacking inside habitat lanes */
+    .dressup-prop-selected {
+      outline: 2.5px solid #fde047 !important;
+      outline-offset: 3px;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.65);
+    }
+
+    .dressup-toolbar-btn {
+      min-width: 40px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ambient-firefly,
+      .ambient-spark,
+      .ambient-pearl,
+      .pet-breathe-rocky,
+      .pet-breathe-riley,
+      .pet-breathe-nellie,
+      .animate-pet-idle,
+      .animate-egg-wobble,
+      .animate-egg-ready,
+      .zzz-bubble,
+      .trophy-badge {
+        animation: none !important;
+      }
+      .dinocorn-gradient {
+        animation: none !important;
+      }
+    }
+
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -344,6 +526,10 @@
           <span>📖</span>
           <span class="hidden sm:inline">Dinocorns</span>
           <span id="hybrid-count-badge" class="px-1.5 py-0.5 text-xs rounded-full bg-pink-500/20 text-pink-300 font-bold">0/6</span>
+        </button>
+
+        <button id="btn-sky-toggle" title="Day / Dusk / Sleepy" class="hidden sm:flex btn-chunky w-11 h-11 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 items-center justify-center text-lg shadow">
+          ☀️
         </button>
 
         <button id="btn-sound-toggle" title="Toggle Sound" class="btn-chunky w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-lg shadow">
@@ -414,6 +600,13 @@
       constructor() {
         this.ctx = null;
         this.enabled = true;
+        this.quietMode = 'normal'; // 'normal' | 'quiet' | 'mute'
+      }
+      canPlay() {
+        return this.enabled && this.quietMode !== 'mute';
+      }
+      volScale() {
+        return this.quietMode === 'quiet' ? 0.32 : 1.0;
       }
       unlock() {
         if (!this.ctx) {
@@ -423,15 +616,16 @@
         if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
       }
       playTone(freq, duration = 0.2, type = 'sine', vol = 0.18, startTimeOffset = 0) {
-        if (!this.enabled) return;
+        if (!this.canPlay()) return;
         this.unlock();
         if (!this.ctx) return;
+        const scaledVol = Math.max(0.002, vol * this.volScale());
         const now = this.ctx.currentTime + startTimeOffset;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(vol, now);
+        gain.gain.setValueAtTime(scaledVol, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
         osc.connect(gain);
         gain.connect(this.ctx.destination);
@@ -442,7 +636,7 @@
         [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.playTone(f, 0.28, 'triangle', 0.18, i * 0.08));
       }
       roar() {
-        if (!this.enabled) return;
+        if (!this.canPlay()) return;
         this.unlock();
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
@@ -459,7 +653,7 @@
         osc.stop(now + 0.5);
       }
       crunch() {
-        if (!this.enabled) return;
+        if (!this.canPlay()) return;
         this.unlock();
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
@@ -480,7 +674,7 @@
         [880, 1174.66, 1318.51, 1760].forEach((f, i) => this.playTone(f, 0.22, 'sine', 0.14, i * 0.05));
       }
       pop() {
-        if (!this.enabled) return;
+        if (!this.canPlay()) return;
         this.unlock();
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
@@ -510,7 +704,7 @@
       }
       toyHorn() {
         // Rocky's Roar Horn: goofy low dino horn/roar wobble
-        if (!this.enabled) return;
+        if (!this.canPlay()) return;
         this.unlock();
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
@@ -541,7 +735,7 @@
       }
       toyShield() {
         // Riley's Thunder Shield: booming thunder stomp + metallic clang
-        if (!this.enabled) return;
+        if (!this.canPlay()) return;
         this.unlock();
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
@@ -572,7 +766,7 @@
         });
       }
       playHybridSound(hybridId) {
-        if (!this.enabled) return;
+        if (!this.canPlay()) return;
         this.unlock();
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
@@ -680,9 +874,52 @@
           this.sparkle();
         }
       }
+      cheer() {
+        // Gentle joyful chirp for sibling cheers (honours quietMode)
+        [
+          { f: 659.25, t: 0, d: 0.1 },
+          { f: 880.0, t: 0.08, d: 0.12 },
+          { f: 1174.66, t: 0.17, d: 0.2 }
+        ].forEach(n => this.playTone(n.f, n.d, 'triangle', 0.14, n.t));
+      }
     }
 
     const sfx = new SoundFX();
+
+    // Clean audio hook: tries /assets/audio/<key>.mp3 if pre-cached, else falls back cleanly to Web Audio synth
+    const AUDIO_CLIP_MAP = {};
+    function playSound(key, arg) {
+      if (!sfx.canPlay()) return;
+      const clipUrl = AUDIO_CLIP_MAP[key];
+      if (clipUrl) {
+        try {
+          const audio = new Audio(clipUrl);
+          audio.volume = sfx.quietMode === 'quiet' ? 0.32 : 1.0;
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(function() { playSoundSynthFallback(key, arg); });
+          }
+          return;
+        } catch (_) {}
+      }
+      playSoundSynthFallback(key, arg);
+    }
+
+    function playSoundSynthFallback(key, arg) {
+      if (key === 'wakeUp') sfx.wakeUp();
+      else if (key === 'roar') sfx.roar();
+      else if (key === 'crunch') sfx.crunch();
+      else if (key === 'sparkle') sfx.sparkle();
+      else if (key === 'pop') sfx.pop();
+      else if (key === 'crystal') sfx.crystal(arg || 0);
+      else if (key === 'fanfare') sfx.fanfare();
+      else if (key === 'cheer') sfx.cheer();
+      else if (key === 'horn') sfx.toyHorn();
+      else if (key === 'shield') sfx.toyShield();
+      else if (key === 'wand') sfx.toyWand();
+      else if (key === 'hybrid') sfx.playHybridSound(arg);
+      else sfx.sparkle();
+    }
 
     const confettiCanvas = document.getElementById('confetti-canvas');
     const confettiCtx = confettiCanvas.getContext('2d');
@@ -842,6 +1079,10 @@
         nestTarget: 35,
         unlockedHybrids: [],
         lastCelebration: null,
+        skyMode: 'day',
+        quietMode: 'normal',
+        autoSleepy: { enabled: false, sleepHour: 19, wakeHour: 7 },
+        lastCheer: null,
         children: {
           rocky: { amberTotal: 0, eggProgress: 0, eggTarget: 3, eggsHatched: 0, wishGems: 0, unlockedCosmetics: [], equippedCosmetics: [] },
           riley: { amberTotal: 0, eggProgress: 0, eggTarget: 3, eggsHatched: 0, wishGems: 0, unlockedCosmetics: [], equippedCosmetics: [] },
@@ -858,12 +1099,16 @@
     let auth = null;
     let unsubscribeSnapshot = null;
     let lastSeenCelebrationId = null;
+    let lastSeenCheerId = null;
+    let hasInitializedCheer = false;
+    let lastCheerSentAt = 0;
     let parentSelectedKids = ['rocky'];
     let parentName = 'Mum';
     let activeParentTab = 'award';
     let editingRewardId = null;
     let editingRewardError = '';
     let dressUpEditChild = null;
+    let selectedDressUpProp = null;
     let confirmResetUnlocks = false;
     let activeDragState = null;
 
@@ -897,6 +1142,17 @@
       return false;
     }
 
+    function getDefaultPropState(item) {
+      return {
+        id: item.id,
+        x: item.defaultX,
+        y: item.defaultY,
+        scale: 1.0,
+        rotation: 0,
+        layer: item.layer === 'behind' ? 'behind' : 'front'
+      };
+    }
+
     function getEquippedPropMap(childId) {
       const st = appState.children[childId];
       const map = {};
@@ -908,21 +1164,36 @@
         if (!id) continue;
         const item = getDressUpItem(childId, id);
         if (!item) continue;
-        let x = item.defaultX;
-        let y = item.defaultY;
+        const def = getDefaultPropState(item);
+        let x = def.x;
+        let y = def.y;
+        let scale = def.scale;
+        let rotation = def.rotation;
+        let layer = def.layer;
         const atIdx = raw.indexOf('@');
         if (atIdx !== -1) {
-          const coords = raw.slice(atIdx + 1).split(',');
-          if (coords.length === 2) {
-            const px = parseFloat(coords[0]);
-            const py = parseFloat(coords[1]);
+          const parts = raw.slice(atIdx + 1).split(',');
+          if (parts.length >= 2) {
+            const px = parseFloat(parts[0]);
+            const py = parseFloat(parts[1]);
             if (!isNaN(px) && !isNaN(py)) {
               x = Math.max(8, Math.min(92, Math.round(px)));
               y = Math.max(8, Math.min(92, Math.round(py)));
             }
           }
+          if (parts.length >= 3) {
+            const ps = parseFloat(parts[2]);
+            if (!isNaN(ps)) scale = Math.max(0.5, Math.min(1.8, Math.round(ps * 10) / 10));
+          }
+          if (parts.length >= 4) {
+            const pr = parseFloat(parts[3]);
+            if (!isNaN(pr)) rotation = Math.max(-180, Math.min(180, Math.round(pr / 10) * 10));
+          }
+          if (parts.length >= 5) {
+            if (parts[4] === 'behind' || parts[4] === 'front') layer = parts[4];
+          }
         }
-        map[id] = { id: id, x: x, y: y };
+        map[id] = { id: id, x: x, y: y, scale: scale, rotation: rotation, layer: layer };
       }
       return map;
     }
@@ -936,7 +1207,12 @@
         const it = cfg.dressUpItems[i];
         if (map[it.id]) {
           const p = map[it.id];
-          out.push(it.id + '@' + Math.max(8, Math.min(92, Math.round(p.x))) + ',' + Math.max(8, Math.min(92, Math.round(p.y))));
+          const sx = Math.max(8, Math.min(92, Math.round(p.x)));
+          const sy = Math.max(8, Math.min(92, Math.round(p.y)));
+          const sc = Math.max(0.5, Math.min(1.8, Math.round((typeof p.scale === 'number' ? p.scale : 1.0) * 10) / 10));
+          const rot = Math.max(-180, Math.min(180, Math.round((typeof p.rotation === 'number' ? p.rotation : 0) / 10) * 10));
+          const lay = (p.layer === 'behind' || p.layer === 'front') ? p.layer : (it.layer === 'behind' ? 'behind' : 'front');
+          out.push(it.id + '@' + sx + ',' + sy + ',' + sc + ',' + rot + ',' + lay);
         }
       }
       st.equippedCosmetics = out;
@@ -1041,6 +1317,130 @@
       }
     }
 
+    function getEffectiveSkyMode() {
+      const mode = (appState.skyMode === 'dusk' || appState.skyMode === 'sleepy') ? appState.skyMode : 'day';
+      const auto = appState.autoSleepy;
+      if (auto && auto.enabled) {
+        const nowHour = new Date().getHours();
+        const sleepH = (typeof auto.sleepHour === 'number') ? auto.sleepHour : 19;
+        const wakeH = (typeof auto.wakeHour === 'number') ? auto.wakeHour : 7;
+        const isNight = sleepH > wakeH
+          ? (nowHour >= sleepH || nowHour < wakeH)
+          : (nowHour >= sleepH && nowHour < wakeH);
+        if (isNight) return 'sleepy';
+      }
+      return mode;
+    }
+
+    function applySkyAndQuietState() {
+      const sky = getEffectiveSkyMode();
+      document.body.setAttribute('data-sky', sky);
+      const qm = (appState.quietMode === 'quiet' || appState.quietMode === 'mute') ? appState.quietMode : 'normal';
+      sfx.quietMode = qm;
+      const skyBtn = document.getElementById('btn-sky-toggle');
+      if (skyBtn) {
+        skyBtn.textContent = sky === 'sleepy' ? '🌙' : (sky === 'dusk' ? '🌇' : '☀️');
+        skyBtn.title = 'Sky: ' + sky + ' (tap to cycle)';
+      }
+      const soundBtn = document.getElementById('btn-sound-toggle');
+      if (soundBtn) {
+        soundBtn.textContent = (!sfx.enabled || qm === 'mute') ? '🔇' : (qm === 'quiet' ? '🔉' : '🔊');
+      }
+    }
+
+    function renderAmbientParticles(childId) {
+      if (childId === 'rocky') {
+        const dots = [
+          { l: '12%', t: '72%', s: 6, c: '#bef264', d: '0s' },
+          { l: '28%', t: '58%', s: 5, c: '#fde047', d: '1.4s' },
+          { l: '48%', t: '78%', s: 6, c: '#84cc16', d: '2.8s' },
+          { l: '70%', t: '62%', s: 5, c: '#fbbf24', d: '0.9s' },
+          { l: '86%', t: '74%', s: 7, c: '#a3e635', d: '3.6s' },
+          { l: '62%', t: '40%', s: 5, c: '#fef08a', d: '2.2s' }
+        ];
+        return '<div class="ambient-layer">' + dots.map(function(p) {
+          return '<span class="ambient-dot ambient-firefly" style="left:' + p.l + ';top:' + p.t + ';width:' + p.s + 'px;height:' + p.s + 'px;background:' + p.c + ';box-shadow:0 0 8px ' + p.c + ';animation-delay:' + p.d + ';"></span>';
+        }).join('') + '</div>';
+      }
+      if (childId === 'riley') {
+        const sparks = [
+          { l: '18%', t: '24%', s: 5, d: '0s' },
+          { l: '40%', t: '18%', s: 6, d: '1.1s' },
+          { l: '76%', t: '26%', s: 5, d: '2.0s' },
+          { l: '84%', t: '52%', s: 6, d: '0.6s' },
+          { l: '14%', t: '56%', s: 5, d: '2.9s' },
+          { l: '60%', t: '38%', s: 4, d: '1.7s' }
+        ];
+        return '<div class="ambient-layer">' + sparks.map(function(p) {
+          return '<span class="ambient-dot ambient-spark" style="left:' + p.l + ';top:' + p.t + ';width:' + p.s + 'px;height:' + p.s + 'px;background:#7dd3fc;box-shadow:0 0 10px #38bdf8;animation-delay:' + p.d + ';"></span>';
+        }).join('') + '</div>';
+      }
+      const pearls = [
+        { l: '14%', t: '68%', s: 6, c: '#fff1f2', d: '0s' },
+        { l: '32%', t: '46%', s: 5, c: '#fde68a', d: '1.5s' },
+        { l: '54%', t: '72%', s: 7, c: '#fbcfe8', d: '2.6s' },
+        { l: '74%', t: '58%', s: 5, c: '#fef08a', d: '0.8s' },
+        { l: '88%', t: '40%', s: 6, c: '#fff1f2', d: '3.2s' },
+        { l: '24%', t: '28%', s: 5, c: '#fde68a', d: '4.1s' }
+      ];
+      return '<div class="ambient-layer">' + pearls.map(function(p) {
+        return '<span class="ambient-dot ambient-pearl" style="left:' + p.l + ';top:' + p.t + ';width:' + p.s + 'px;height:' + p.s + 'px;background:' + p.c + ';box-shadow:0 0 8px ' + p.c + ';animation-delay:' + p.d + ';"></span>';
+      }).join('') + '</div>';
+    }
+
+    function spawnLaneSpecks(childId, glyphs, colors) {
+      const card = document.getElementById('lane-card-' + childId);
+      if (!card) return;
+      const w = card.offsetWidth || 280;
+      const h = card.offsetHeight || 360;
+      const cx = w * 0.5;
+      const cy = h * 0.42;
+      for (let i = 0; i < 12; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'cheer-speck text-xl';
+        sp.textContent = glyphs[i % glyphs.length];
+        const angle = (Math.PI * 2 * i) / 12 + (Math.random() * 0.35 - 0.17);
+        const dist = 50 + Math.random() * 68;
+        sp.style.left = cx + 'px';
+        sp.style.top = cy + 'px';
+        sp.style.color = colors[i % colors.length];
+        sp.style.setProperty('--cx', Math.round(Math.cos(angle) * dist) + 'px');
+        sp.style.setProperty('--cy', Math.round(Math.sin(angle) * dist - 22) + 'px');
+        sp.style.setProperty('--cr', Math.round((Math.random() - 0.5) * 320) + 'deg');
+        card.appendChild(sp);
+        setTimeout(() => { if (sp.parentNode) sp.remove(); }, 950);
+      }
+    }
+
+    function triggerCheerBurst(targetChildId, fromChildId, playAudio) {
+      const palette = {
+        rocky: { glyphs: ['🍃', '✨', '💚', '⭐'], colors: ['#10b981', '#84cc16', '#bef264'] },
+        riley: { glyphs: ['⚡', '💙', '✨', '💠'], colors: ['#2563eb', '#38bdf8', '#7dd3fc'] },
+        nellie: { glyphs: ['⭐', '💖', '✨', '🌟'], colors: ['#ec4899', '#f9a8d4', '#fde047'] }
+      };
+      const p = palette[fromChildId] || palette[targetChildId] || palette.nellie;
+      spawnLaneSpecks(targetChildId, p.glyphs, p.colors);
+      const wrap = document.getElementById('pet-wrap-' + targetChildId);
+      if (wrap) {
+        wrap.classList.remove('animate-cheer-wobble');
+        void wrap.offsetWidth;
+        wrap.classList.add('animate-cheer-wobble');
+      }
+      if (playAudio) playSound('cheer');
+    }
+
+    function triggerPraiseJuice(childId) {
+      const cfg = CHILD_CONFIG[childId];
+      if (!cfg) return;
+      spawnLaneSpecks(childId, ['✨', '🎉', '⭐', cfg.stepIcon], cfg.confetti);
+      const wrap = document.getElementById('pet-wrap-' + childId);
+      if (wrap) {
+        wrap.classList.remove('animate-pet-jump');
+        void wrap.offsetWidth;
+        wrap.classList.add('animate-pet-jump');
+      }
+    }
+
     function subscribeToRoom(code) {
       if (!db) return;
       if (unsubscribeSnapshot) unsubscribeSnapshot();
@@ -1052,22 +1452,45 @@
         if (snap.exists()) {
           const data = snap.data();
           const dataChildren = data && data.children ? data.children : {};
+          const defaults = createInitialState();
           appState = {
-            ...createInitialState(),
+            ...defaults,
             ...data,
+            skyMode: (data.skyMode === 'dusk' || data.skyMode === 'sleepy') ? data.skyMode : 'day',
+            quietMode: (data.quietMode === 'quiet' || data.quietMode === 'mute') ? data.quietMode : 'normal',
+            autoSleepy: {
+              enabled: Boolean(data.autoSleepy && data.autoSleepy.enabled),
+              sleepHour: (data.autoSleepy && typeof data.autoSleepy.sleepHour === 'number') ? data.autoSleepy.sleepHour : 19,
+              wakeHour: (data.autoSleepy && typeof data.autoSleepy.wakeHour === 'number') ? data.autoSleepy.wakeHour : 7
+            },
+            lastCheer: data.lastCheer || null,
             children: {
-              rocky: { ...createInitialState().children.rocky, ...(dataChildren.rocky || {}) },
-              riley: { ...createInitialState().children.riley, ...(dataChildren.riley || {}) },
-              nellie: { ...createInitialState().children.nellie, ...(dataChildren.nellie || {}) }
+              rocky: { ...defaults.children.rocky, ...(dataChildren.rocky || {}) },
+              riley: { ...defaults.children.riley, ...(dataChildren.riley || {}) },
+              nellie: { ...defaults.children.nellie, ...(dataChildren.nellie || {}) }
             }
           };
+
+          // Ignore any stale lastCheer on initial page load
+          if (!hasInitializedCheer) {
+            hasInitializedCheer = true;
+            lastSeenCheerId = (appState.lastCheer && appState.lastCheer.id) ? appState.lastCheer.id : null;
+          } else if (appState.lastCheer && appState.lastCheer.id && appState.lastCheer.id !== lastSeenCheerId) {
+            lastSeenCheerId = appState.lastCheer.id;
+            const c = appState.lastCheer;
+            if (CHILD_CONFIG[c.to] && CHILD_CONFIG[c.from]) {
+              triggerCheerBurst(c.to, c.from, true);
+            }
+          }
+
           if (appState.lastCelebration && appState.lastCelebration.id !== lastSeenCelebrationId) {
             lastSeenCelebrationId = appState.lastCelebration.id;
             showToast(appState.lastCelebration.message, appState.lastCelebration.colors);
             launchConfetti(appState.lastCelebration.colors, 70);
-            sfx.sparkle();
+            playSound('sparkle');
           }
         } else {
+          hasInitializedCheer = true;
           saveState();
         }
         setSyncStatus('live', 'Live Sync Active');
@@ -1082,10 +1505,30 @@
     async function saveState() {
       renderAll();
       if (!db) return;
+      const docRef = doc(db, HOUSEHOLD_COLLECTION, roomCode);
       try {
-        const docRef = doc(db, HOUSEHOLD_COLLECTION, roomCode);
         await setDoc(docRef, appState);
       } catch (err) {
+        // Fallback if older strict firestore.rules are still deployed without optional atmosphere/cheer fields
+        if (err && err.code === 'permission-denied') {
+          try {
+            const legacyPayload = {
+              parentPin: appState.parentPin,
+              nestDrops: appState.nestDrops,
+              nestTarget: appState.nestTarget,
+              unlockedHybrids: appState.unlockedHybrids,
+              lastCelebration: appState.lastCelebration,
+              children: appState.children,
+              rewards: appState.rewards,
+              vouchers: appState.vouchers,
+              logs: appState.logs
+            };
+            await setDoc(docRef, legacyPayload);
+            return;
+          } catch (err2) {
+            console.error('Firestore fallback save error:', err2);
+          }
+        }
         console.error('Firestore save error:', err);
       }
     }
@@ -1095,34 +1538,47 @@
       const eqMap = getEquippedPropMap(childId);
       const behindHtml = [];
       const frontHtml = [];
+      const isSleepy = getEffectiveSkyMode() === 'sleepy';
       for (let i = 0; i < cfg.dressUpItems.length; i++) {
         const item = cfg.dressUpItems[i];
         const pos = eqMap[item.id];
         if (!pos) continue;
         const isInteractive = Boolean(item.interactive);
-        const editCls = isEditing ? 'dressup-prop-editing' : (isInteractive ? 'cursor-pointer hover:scale-105' : 'pointer-events-none');
+        const isSelected = isEditing && selectedDressUpProp === item.id;
+        const editCls = isEditing
+          ? ('dressup-prop-editing' + (isSelected ? ' dressup-prop-selected' : ''))
+          : (isInteractive ? 'cursor-pointer hover:scale-105' : 'pointer-events-none');
         const attrs = isEditing
           ? 'data-drag-prop="' + item.id + '" data-child="' + childId + '"'
           : (isInteractive ? 'data-toy-tap="' + item.id + '" data-child="' + childId + '" title="Tap to play ' + escapeHtml(item.name) + '!"' : '');
-        const zCls = item.layer === 'behind' ? 'z-0' : 'z-20';
+        const propLayer = (pos.layer === 'behind' || pos.layer === 'front') ? pos.layer : (item.layer === 'behind' ? 'behind' : 'front');
+        const zStyle = propLayer === 'behind' ? 'z-index: 2;' : 'z-index: 6;';
+        const sc = typeof pos.scale === 'number' ? pos.scale : 1.0;
+        const rot = typeof pos.rotation === 'number' ? pos.rotation : 0;
+        const transformStr = 'translate(-50%, -50%) rotate(' + rot + 'deg) scale(' + sc + ')';
         const toyBadge = (!isEditing && isInteractive)
           ? '<span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold flex items-center justify-center shadow-md pointer-events-none">🔊</span>'
           : '';
-        const propHtml = '<div ' + attrs + ' class="dressup-prop ' + zCls + ' ' + editCls + ' flex items-center justify-center select-none" style="left:' + pos.x + '%;top:' + pos.y + '%;width:' + item.widthPct + '%;">'
+        const propHtml = '<div ' + attrs + ' class="dressup-prop ' + editCls + ' flex items-center justify-center select-none" style="left:' + pos.x + '%;top:' + pos.y + '%;width:' + item.widthPct + '%;transform:' + transformStr + ';' + zStyle + '">'
           + renderPropImage(item, 'w-full h-auto object-contain drop-shadow-lg pointer-events-none')
           + toyBadge
           + '</div>';
-        if (item.layer === 'behind') behindHtml.push(propHtml);
+        if (propLayer === 'behind') behindHtml.push(propHtml);
         else frontHtml.push(propHtml);
       }
       const eqCount = Object.keys(eqMap).length;
       const stageCls = isEditing ? 'habitat-stage-editing' : '';
+      const breatheCls = 'pet-breathe-' + childId;
+      const zzzHtml = (!isEditing && isSleepy)
+        ? '<span class="zzz-bubble text-sm" style="right:14%;top:8%;animation-delay:0s;">Z</span><span class="zzz-bubble text-base" style="right:6%;top:2%;animation-delay:1.2s;">z</span><span class="zzz-bubble text-xs" style="right:19%;top:14%;animation-delay:2.4s;">z</span>'
+        : '';
       return '<div id="pet-stage-' + childId + '" data-child="' + childId + '" class="relative w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center shrink-0 ' + stageCls + '">'
         + behindHtml.join('')
-        + '<div id="pet-wrap-' + childId + '" class="relative z-10 w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center ' + (isEditing ? 'pointer-events-none opacity-95' : 'animate-pet-idle cursor-pointer') + '" ' + (isEditing ? '' : 'data-action="pet" data-child="' + childId + '"') + '>'
+        + '<div id="pet-wrap-' + childId + '" class="relative w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center ' + (isEditing ? 'pointer-events-none opacity-95' : (breatheCls + ' cursor-pointer')) + '" style="z-index: 4;" ' + (isEditing ? '' : 'data-action="pet" data-child="' + childId + '"') + '>'
           + '<img src="' + cfg.petImage + '" alt="' + escapeHtml(cfg.name + "'s " + cfg.petType) + '" class="w-full h-full object-contain select-none pointer-events-none" style="filter: ' + (eqCount >= 4 ? 'drop-shadow(0 0 16px ' + cfg.secondary + ') ' : '') + 'drop-shadow(0 10px 16px rgba(0,0,0,0.5));" draggable="false" />'
         + '</div>'
         + frontHtml.join('')
+        + zzzHtml
         + '</div>';
     }
 
@@ -1174,6 +1630,7 @@
     }
 
     function renderAll() {
+      applySkyAndQuietState();
       const nestPct = Math.min(100, Math.round((appState.nestDrops / appState.nestTarget) * 100));
       document.getElementById('nest-progress-text').textContent = `${appState.nestDrops} / ${appState.nestTarget} Drops`;
       document.getElementById('nest-progress-bar').style.width = `${nestPct}%`;
@@ -1212,19 +1669,61 @@
           `;
         }
 
-        const editBannerHtml = isEditing ? `
-          <div class="relative z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-amber-400/20 border-2 border-amber-300/80 backdrop-blur-sm">
-            <span class="text-xs font-extrabold text-amber-200">✋ Drag props anywhere!</span>
-            <div class="flex items-center gap-1.5">
-              <button data-action="reset-spots" data-child="${childId}" class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-[11px] font-bold text-slate-200">Reset</button>
-              <button data-action="done-edit" data-child="${childId}" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow">Done ✓</button>
+        // Build Dress-Up Edit Mode floating toolbar
+        let editToolbarHtml = '';
+        if (isEditing) {
+          const eqMap = getEquippedPropMap(childId);
+          const selItem = selectedDressUpProp ? getDressUpItem(childId, selectedDressUpProp) : null;
+          const selState = (selItem && eqMap[selItem.id]) ? eqMap[selItem.id] : null;
+          const controlsHtml = selState ? `
+            <div class="mt-2 pt-2 border-t border-amber-300/30 flex flex-col gap-2">
+              <div class="flex items-center justify-between text-[11px] font-bold text-amber-100">
+                <span>Editing: ${escapeHtml(selItem.name)}</span>
+                <span class="opacity-80">${Math.round(selState.scale * 100)}% · ${selState.rotation}°</span>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1 bg-slate-950/80 rounded-xl p-0.5 border border-slate-700">
+                  <button type="button" data-prop-act="size-down" data-child="${childId}" data-prop="${selItem.id}" class="dressup-toolbar-btn rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg" aria-label="Smaller">−</button>
+                  <span class="px-1.5 text-[10px] font-bold text-slate-300">Size</span>
+                  <button type="button" data-prop-act="size-up" data-child="${childId}" data-prop="${selItem.id}" class="dressup-toolbar-btn rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg" aria-label="Bigger">+</button>
+                </div>
+                <div class="flex items-center gap-1 bg-slate-950/80 rounded-xl p-0.5 border border-slate-700">
+                  <button type="button" data-prop-act="tilt-left" data-child="${childId}" data-prop="${selItem.id}" class="dressup-toolbar-btn rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-base" aria-label="Tilt Left">↺</button>
+                  <span class="px-1 text-[10px] font-bold text-slate-300">Tilt</span>
+                  <button type="button" data-prop-act="tilt-right" data-child="${childId}" data-prop="${selItem.id}" class="dressup-toolbar-btn rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-base" aria-label="Tilt Right">↻</button>
+                </div>
+                <button type="button" data-prop-act="toggle-layer" data-child="${childId}" data-prop="${selItem.id}" class="dressup-toolbar-btn px-3 rounded-xl font-bold text-xs border ${selState.layer === 'behind' ? 'bg-indigo-600/80 border-indigo-300 text-white' : 'bg-sky-600/80 border-sky-300 text-white'}">
+                  ${selState.layer === 'behind' ? '↙ Behind' : '↗ Front'}
+                </button>
+              </div>
             </div>
-          </div>
-        ` : '';
+          ` : `<div class="mt-1.5 text-[11px] font-bold text-amber-100/85">Tap any prop to resize, tilt, or move Behind/Front!</div>`;
+
+          editToolbarHtml = `
+            <div class="relative flex flex-col px-3 py-2 rounded-2xl bg-slate-950/85 border-2 border-amber-300/85 backdrop-blur-sm shadow-xl" style="z-index: 12;">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-amber-200">✋ Drag or tap a prop!</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-action="reset-spots" data-child="${childId}" class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-[11px] font-bold text-slate-200">Reset</button>
+                  <button type="button" data-action="done-edit" data-child="${childId}" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow">Done ✓</button>
+                </div>
+              </div>
+              ${controlsHtml}
+            </div>
+          `;
+        }
+
+        const cheerChipsHtml = ['rocky', 'riley', 'nellie'].map(senderId => {
+          const sCfg = CHILD_CONFIG[senderId];
+          return `<button type="button" data-cheer-to="${childId}" data-cheer-from="${senderId}" title="Send a ${sCfg.name} cheer!" class="w-8 h-8 rounded-full border-2 border-white/60 shadow-md flex items-center justify-center text-xs transition-transform active:scale-90 hover:scale-110" style="background:${sCfg.primary};" aria-label="Cheer from ${sCfg.name}">${senderId === 'rocky' ? '🍃' : (senderId === 'riley' ? '⚡' : '💖')}</button>`;
+        }).join('');
 
         return `
-          <section class="habitat-card rounded-3xl p-4 sm:p-5 border-2 ${isEditing ? 'border-amber-300' : cfg.border} shadow-xl flex flex-col justify-between gap-3.5 relative overflow-hidden" style="background-image: linear-gradient(to top, rgba(15, 23, 42, 0.90) 0%, rgba(15, 23, 42, 0.50) 52%, rgba(15, 23, 42, 0.35) 100%), url('${cfg.bgImage}');">
-            <div class="flex items-center justify-between gap-2 relative z-10">
+          <section id="lane-card-${childId}" class="habitat-card rounded-3xl p-4 sm:p-5 border-2 ${isEditing ? 'border-amber-300' : cfg.border} shadow-xl flex flex-col justify-between gap-3 relative overflow-hidden" style="background-image: linear-gradient(to top, rgba(15, 23, 42, 0.90) 0%, rgba(15, 23, 42, 0.48) 52%, rgba(15, 23, 42, 0.32) 100%), url('${cfg.bgImage}');">
+            <div class="sky-overlay"></div>
+            ${renderAmbientParticles(childId)}
+
+            <div class="flex items-center justify-between gap-2 relative" style="z-index: 8;">
               <div>
                 <h2 class="text-2xl sm:text-3xl font-bold font-display text-white flex items-center gap-2 drop-shadow-md"><span>${cfg.name}</span>${trophyBadgeHtml}</h2>
                 <p class="text-xs sm:text-sm font-bold ${cfg.accentText} drop-shadow">${cfg.habitat}</p>
@@ -1238,23 +1737,23 @@
               </div>
             </div>
 
-            ${editBannerHtml}
+            ${editToolbarHtml}
 
-            <div class="flex items-center justify-around py-1 gap-2 relative z-10">
+            <div class="flex items-center justify-around py-1 gap-2 relative" style="z-index: 5;">
               <div class="flex flex-col items-center">
                 ${renderPetStage(childId, isEditing)}
-                <button data-action="dress-up" data-child="${childId}" class="btn-chunky mt-1.5 px-4 py-2 rounded-2xl border-2 text-xs sm:text-sm font-display font-bold shadow-lg flex items-center gap-1.5 ${isEditing ? 'bg-amber-400 text-slate-950 border-white' : `${cfg.pillBg} backdrop-blur-sm hover:brightness-110`}">
+                <button type="button" data-action="dress-up" data-child="${childId}" class="btn-chunky mt-1.5 px-4 py-2 rounded-2xl border-2 text-xs sm:text-sm font-display font-bold shadow-lg flex items-center gap-1.5 relative ${isEditing ? 'bg-amber-400 text-slate-950 border-white' : `${cfg.pillBg} backdrop-blur-sm hover:brightness-110`}" style="z-index: 8;">
                   <span>👕</span>
                   <span>Dress Up (${unlockedCount}/4)</span>
                 </button>
               </div>
 
-              <div class="flex flex-col items-center">
+              <div class="flex flex-col items-center relative" style="z-index: 8;">
                 <div class="${isEggReady ? 'animate-egg-ready cursor-pointer' : 'animate-egg-wobble'}" ${isEggReady ? `data-action="hatch" data-child="${childId}"` : ''}>
                   ${renderEggSVG(childId, isEggReady ? 3 : Math.floor((st.eggProgress / st.eggTarget) * 2), 'w-24 h-24 sm:w-28 sm:h-28')}
                 </div>
                 ${isEggReady ? `
-                  <button data-action="hatch" data-child="${childId}" class="btn-chunky mt-2 px-4 py-2 rounded-2xl font-display font-bold text-sm shadow-lg animate-pulse ${cfg.btnBg}">
+                  <button type="button" data-action="hatch" data-child="${childId}" class="btn-chunky mt-2 px-4 py-2 rounded-2xl font-display font-bold text-sm shadow-lg animate-pulse ${cfg.btnBg}">
                     🎉 HATCH ME!
                   </button>
                 ` : `
@@ -1263,7 +1762,12 @@
               </div>
             </div>
 
-            <div class="rounded-2xl p-3 bg-slate-950/70 backdrop-blur-sm border border-white/15 relative z-10">
+            <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/60 backdrop-blur-sm border border-white/10 relative" style="z-index: 8;">
+              <span class="text-[11px] font-bold text-slate-200 flex items-center gap-1">📣 <span>Cheer ${cfg.name}!</span></span>
+              <div class="flex items-center gap-1.5">${cheerChipsHtml}</div>
+            </div>
+
+            <div class="rounded-2xl p-3 bg-slate-950/70 backdrop-blur-sm border border-white/15 relative" style="z-index: 8;">
               <div class="flex items-center justify-between mb-2">
                 <span class="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">${renderAmberIcon('w-4 h-4')}<span>Magic Amber Trail</span></span>
                 <span class="text-xs font-bold ${cfg.accentText}">Egg #${st.eggsHatched + 1}</span>
@@ -1271,7 +1775,7 @@
               <div class="flex items-center justify-center flex-wrap gap-2">${stonesHtml}</div>
             </div>
 
-            <button data-action="shop" data-child="${childId}" class="btn-chunky w-full py-3.5 px-4 rounded-2xl font-display font-bold text-base flex items-center justify-center gap-2 shadow-lg relative z-10 ${cfg.btnBg}">
+            <button type="button" data-action="shop" data-child="${childId}" class="btn-chunky w-full py-3.5 px-4 rounded-2xl font-display font-bold text-base flex items-center justify-center gap-2 shadow-lg relative ${cfg.btnBg}" style="z-index: 8;">
               <span>🎁</span><span>${cfg.name}'s Rewards Shop</span>
             </button>
           </section>
@@ -1925,7 +2429,43 @@
           const cfg = CHILD_CONFIG[l.childId];
           return `<div class="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700 flex items-center justify-between gap-2 text-xs ${l.undone ? 'opacity-45 line-through' : ''}"><div><span class="font-bold ${cfg.accentText}">${cfg.name}</span> · ${escapeHtml(l.label)} ${l.note ? `<span class="text-slate-400">("${escapeHtml(l.note)}")</span>` : ''}<div class="text-[10px] text-slate-500">By ${escapeHtml(l.awardedBy)} • ${new Date(l.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div></div>${!l.undone ? `<button data-undo-log="${escapeHtml(l.id)}" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Undo</button>` : ''}</div>`;
         }).join('');
+        const curSky = (appState.skyMode === 'dusk' || appState.skyMode === 'sleepy') ? appState.skyMode : 'day';
+        const curQuiet = (appState.quietMode === 'quiet' || appState.quietMode === 'mute') ? appState.quietMode : 'normal';
+        const autoCfg = appState.autoSleepy || { enabled: false, sleepHour: 19, wakeHour: 7 };
         bodyHtml = `
+          <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-indigo-400/30 mb-4 flex flex-col gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div class="text-xs font-bold text-indigo-200 uppercase tracking-wider mb-1.5">🌤️ Sky Mode (Synced Live)</div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button type="button" data-set-sky="day" class="btn-chunky py-2 px-2 rounded-xl border text-xs font-bold ${curSky === 'day' ? 'bg-amber-400 border-white text-slate-950' : 'bg-slate-900 border-slate-700 text-slate-300'}">☀️ Day</button>
+                  <button type="button" data-set-sky="dusk" class="btn-chunky py-2 px-2 rounded-xl border text-xs font-bold ${curSky === 'dusk' ? 'bg-violet-500 border-white text-white' : 'bg-slate-900 border-slate-700 text-slate-300'}">🌇 Dusk</button>
+                  <button type="button" data-set-sky="sleepy" class="btn-chunky py-2 px-2 rounded-xl border text-xs font-bold ${curSky === 'sleepy' ? 'bg-indigo-600 border-white text-white' : 'bg-slate-900 border-slate-700 text-slate-300'}">🌙 Sleepy</button>
+                </div>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-sky-200 uppercase tracking-wider mb-1.5">🔊 Sound / Quiet Mode</div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button type="button" data-set-quiet="normal" class="btn-chunky py-2 px-2 rounded-xl border text-xs font-bold ${curQuiet === 'normal' ? 'bg-emerald-500 border-white text-slate-950' : 'bg-slate-900 border-slate-700 text-slate-300'}">🔊 Normal</button>
+                  <button type="button" data-set-quiet="quiet" class="btn-chunky py-2 px-2 rounded-xl border text-xs font-bold ${curQuiet === 'quiet' ? 'bg-sky-500 border-white text-slate-950' : 'bg-slate-900 border-slate-700 text-slate-300'}">🔉 Quiet</button>
+                  <button type="button" data-set-quiet="mute" class="btn-chunky py-2 px-2 rounded-xl border text-xs font-bold ${curQuiet === 'mute' ? 'bg-rose-500 border-white text-white' : 'bg-slate-900 border-slate-700 text-slate-300'}">🔇 Mute</button>
+                </div>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label class="flex items-center gap-2 font-bold text-slate-200 cursor-pointer">
+                <input id="toggle-auto-sleepy" type="checkbox" ${autoCfg.enabled ? 'checked' : ''} class="w-4 h-4 accent-indigo-400" />
+                <span>Auto-Sleepy Schedule</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <span class="text-slate-400 font-bold">Sleep:</span>
+                <input id="input-sleep-hour" type="number" min="0" max="23" value="${autoCfg.sleepHour}" class="w-14 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold text-center" />
+                <span class="text-slate-400 font-bold">Wake:</span>
+                <input id="input-wake-hour" type="number" min="0" max="23" value="${autoCfg.wakeHour}" class="w-14 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold text-center" />
+                <button type="button" id="btn-save-sleep-sched" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold">Set</button>
+              </div>
+            </div>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
             <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
               <label class="text-xs font-bold text-slate-400 block mb-1">Household Sync Room Code</label>
@@ -2083,6 +2623,36 @@
       modalContent.querySelectorAll('[data-test-hatch]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.testHatch; appState.children[id].eggProgress = appState.children[id].eggTarget; saveState(); closeModal(); triggerEggHatch(id); }));
       const testNestBtn = document.getElementById('btn-test-nest');
       if (testNestBtn) testNestBtn.addEventListener('click', () => { appState.nestDrops = appState.nestTarget; saveState(); closeModal(); startDinocornLaunchPad(); });
+      modalContent.querySelectorAll('[data-set-sky]').forEach(b => b.addEventListener('click', () => {
+        appState.skyMode = b.dataset.setSky;
+        saveState();
+        openParentDashboard();
+      }));
+      modalContent.querySelectorAll('[data-set-quiet]').forEach(b => b.addEventListener('click', () => {
+        appState.quietMode = b.dataset.setQuiet;
+        sfx.enabled = (appState.quietMode !== 'mute');
+        saveState();
+        if (appState.quietMode !== 'mute') playSound('pop');
+        openParentDashboard();
+      }));
+      const autoToggle = document.getElementById('toggle-auto-sleepy');
+      const saveSchedBtn = document.getElementById('btn-save-sleep-sched');
+      if (autoToggle) autoToggle.addEventListener('change', () => {
+        if (!appState.autoSleepy) appState.autoSleepy = { enabled: false, sleepHour: 19, wakeHour: 7 };
+        appState.autoSleepy.enabled = Boolean(autoToggle.checked);
+        saveState();
+      });
+      if (saveSchedBtn) saveSchedBtn.addEventListener('click', () => {
+        const sh = Math.max(0, Math.min(23, parseInt((document.getElementById('input-sleep-hour') || {}).value, 10) || 19));
+        const wh = Math.max(0, Math.min(23, parseInt((document.getElementById('input-wake-hour') || {}).value, 10) || 7));
+        appState.autoSleepy = {
+          enabled: Boolean(autoToggle && autoToggle.checked),
+          sleepHour: sh,
+          wakeHour: wh
+        };
+        saveState();
+        showToast('🌙 Auto-Sleepy schedule saved (' + sh + ':00 → ' + wh + ':00)');
+      });
       const unlockAllBtn = document.getElementById('btn-unlock-all-preview');
       if (unlockAllBtn) unlockAllBtn.addEventListener('click', () => {
         ['rocky', 'riley', 'nellie'].forEach(cid => {
@@ -2090,13 +2660,13 @@
           const st = appState.children[cid];
           st.unlockedCosmetics = cfg.dressUpItems.map(it => it.id);
           const presetMap = {};
-          cfg.dressUpItems.forEach(it => { presetMap[it.id] = { id: it.id, x: it.defaultX, y: it.defaultY }; });
+          cfg.dressUpItems.forEach(it => { presetMap[it.id] = getDefaultPropState(it); });
           saveEquippedPropMap(cid, presetMap);
         });
         appState.unlockedHybrids = HYBRIDS.map(h => h.id);
         confirmResetUnlocks = false;
         saveState();
-        sfx.fanfare();
+        playSound('fanfare');
         launchConfetti(['#10b981', '#2563eb', '#ec4899', '#fde047'], 120);
         showToast('✨ Preview Mode: All Dress-Up props & 6 Dinocorns unlocked!');
         closeModal();
@@ -2110,6 +2680,7 @@
         }
         confirmResetUnlocks = false;
         dressUpEditChild = null;
+        selectedDressUpProp = null;
         ['rocky', 'riley', 'nellie'].forEach(cid => {
           const st = appState.children[cid];
           st.unlockedCosmetics = [];
@@ -2143,7 +2714,9 @@
       const msg = `🌟 ${names.join(' & ')} earned ${label}! (+${amber} Amber · +${gems} Gems)`;
       appState.lastCelebration = { id: String(Date.now()), message: msg, colors };
       lastSeenCelebrationId = appState.lastCelebration.id;
-      saveState(); sfx.sparkle(); launchConfetti(colors, 80); showToast(msg, colors); openParentDashboard();
+      saveState(); playSound('sparkle'); launchConfetti(colors, 80); showToast(msg, colors);
+      kidIds.forEach(id => triggerPraiseJuice(id));
+      openParentDashboard();
     }
 
     function triggerEggHatch(childId) {
@@ -2210,8 +2783,23 @@
       sfx.unlock(); sfx.wakeUp(); launchConfetti(['#10b981', '#2563eb', '#ec4899'], 60);
       document.getElementById('wakeup-overlay').classList.add('hidden');
     });
-    document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
-      sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊' : '🔇';
+    const skyToggleBtn = document.getElementById('btn-sky-toggle');
+    if (skyToggleBtn) skyToggleBtn.addEventListener('click', () => {
+      const order = ['day', 'dusk', 'sleepy'];
+      const curIdx = order.indexOf(appState.skyMode);
+      appState.skyMode = order[(curIdx + 1) % order.length];
+      playSound('pop');
+      saveState();
+    });
+    document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+      // Cycle normal -> quiet -> mute -> normal
+      const cur = (appState.quietMode === 'quiet' || appState.quietMode === 'mute') ? appState.quietMode : 'normal';
+      const next = cur === 'normal' ? 'quiet' : (cur === 'quiet' ? 'mute' : 'normal');
+      appState.quietMode = next;
+      sfx.enabled = (next !== 'mute');
+      applySkyAndQuietState();
+      saveState();
+      if (next !== 'mute') playSound('pop');
     });
     document.getElementById('btn-sticker-book').addEventListener('click', openStickerBookModal);
     const nestStickerBtn = document.getElementById('btn-nest-sticker-book');
@@ -2222,6 +2810,45 @@
     const lanesEl = document.getElementById('island-lanes');
 
     lanesEl.addEventListener('click', (e) => {
+      // Sibling "Send a Cheer" burst (zero cost, 2.5s Firestore cooldown)
+      const cheerBtn = e.target.closest('[data-cheer-to]');
+      if (cheerBtn) {
+        const toChild = cheerBtn.dataset.cheerTo;
+        const fromChild = cheerBtn.dataset.cheerFrom || toChild;
+        triggerCheerBurst(toChild, fromChild, true);
+        const nowTs = Date.now();
+        if (nowTs - lastCheerSentAt >= 2500) {
+          lastCheerSentAt = nowTs;
+          const cheerId = 'ch-' + nowTs + '-' + fromChild;
+          appState.lastCheer = { id: cheerId, from: fromChild, to: toChild, ts: nowTs };
+          lastSeenCheerId = cheerId;
+          saveState();
+        }
+        return;
+      }
+
+      // Dress-Up Resize / Tilt / Layer toolbar actions
+      const propActBtn = e.target.closest('[data-prop-act]');
+      if (propActBtn) {
+        const act = propActBtn.dataset.propAct;
+        const childId = propActBtn.dataset.child;
+        const propId = propActBtn.dataset.prop;
+        const item = getDressUpItem(childId, propId);
+        const eqMap = getEquippedPropMap(childId);
+        if (!item || !eqMap[propId]) return;
+        const st = eqMap[propId];
+        if (act === 'size-down') st.scale = Math.max(0.5, Math.round((st.scale - 0.1) * 10) / 10);
+        else if (act === 'size-up') st.scale = Math.min(1.8, Math.round((st.scale + 0.1) * 10) / 10);
+        else if (act === 'tilt-left') st.rotation = Math.max(-180, st.rotation - 10);
+        else if (act === 'tilt-right') st.rotation = Math.min(180, st.rotation + 10);
+        else if (act === 'toggle-layer') st.layer = (st.layer === 'behind') ? 'front' : 'behind';
+        selectedDressUpProp = propId;
+        saveEquippedPropMap(childId, eqMap);
+        playSound('pop');
+        saveState();
+        return;
+      }
+
       // Interactive 4th toy tap outside edit mode
       const toyEl = e.target.closest('[data-toy-tap]');
       if (toyEl && dressUpEditChild !== toyEl.dataset.child) {
@@ -2250,28 +2877,29 @@
       if (action === 'pet') {
         const wrap = document.getElementById(`pet-wrap-${childId}`);
         if (wrap) { wrap.classList.remove('animate-pet-jump'); void wrap.offsetWidth; wrap.classList.add('animate-pet-jump'); }
-        if (childId === 'nellie') sfx.sparkle(); else sfx.roar();
+        if (childId === 'nellie') playSound('sparkle'); else playSound('roar');
       } else if (action === 'dress-up') {
-        sfx.pop();
+        playSound('pop');
         openWardrobeModal(childId);
       } else if (action === 'done-edit') {
         dressUpEditChild = null;
-        sfx.sparkle();
+        selectedDressUpProp = null;
+        playSound('sparkle');
         renderAll();
       } else if (action === 'reset-spots') {
         const eqMap = getEquippedPropMap(childId);
         const cfg = CHILD_CONFIG[childId];
         cfg.dressUpItems.forEach(it => {
-          if (eqMap[it.id]) eqMap[it.id] = { id: it.id, x: it.defaultX, y: it.defaultY };
+          if (eqMap[it.id]) eqMap[it.id] = getDefaultPropState(it);
         });
         saveEquippedPropMap(childId, eqMap);
-        sfx.pop();
+        playSound('pop');
         saveState();
       } else if (action === 'hatch') triggerEggHatch(childId);
       else if (action === 'shop') openRewardsShopModal(childId);
     });
 
-    // Pointer/Touch Drag-to-Place for Equipped Props (strictly when in Dress-Up edit mode)
+    // Pointer/Touch Drag-to-Place & Tap-to-Select for Equipped Props (strictly when in Dress-Up edit mode)
     lanesEl.addEventListener('pointerdown', (e) => {
       if (!dressUpEditChild) return;
       const propEl = e.target.closest('[data-drag-prop]');
@@ -2284,12 +2912,15 @@
       if (propEl.setPointerCapture && e.pointerId !== undefined) {
         try { propEl.setPointerCapture(e.pointerId); } catch (_) {}
       }
+      const propId = propEl.dataset.dragProp;
+      selectedDressUpProp = propId;
       activeDragState = {
         childId: childId,
-        propId: propEl.dataset.dragProp,
+        propId: propId,
         propEl: propEl,
         stageRect: stage.getBoundingClientRect(),
         pointerId: e.pointerId,
+        moved: false,
         x: null,
         y: null
       };
@@ -2302,6 +2933,7 @@
       const r = activeDragState.stageRect;
       const pctX = Math.max(8, Math.min(92, Math.round(((e.clientX - r.left) / Math.max(1, r.width)) * 100)));
       const pctY = Math.max(8, Math.min(92, Math.round(((e.clientY - r.top) / Math.max(1, r.height)) * 100)));
+      activeDragState.moved = true;
       activeDragState.x = pctX;
       activeDragState.y = pctY;
       activeDragState.propEl.style.left = pctX + '%';
@@ -2313,12 +2945,19 @@
       if (e && activeDragState.pointerId !== undefined && e.pointerId !== activeDragState.pointerId) return;
       const drag = activeDragState;
       activeDragState = null;
-      if (drag.x !== null && drag.y !== null) {
+      if (drag.moved && drag.x !== null && drag.y !== null) {
         const eqMap = getEquippedPropMap(drag.childId);
-        eqMap[drag.propId] = { id: drag.propId, x: drag.x, y: drag.y };
-        saveEquippedPropMap(drag.childId, eqMap);
-        saveState();
+        const cur = eqMap[drag.propId];
+        if (cur) {
+          cur.x = drag.x;
+          cur.y = drag.y;
+          saveEquippedPropMap(drag.childId, eqMap);
+          saveState();
+          return;
+        }
       }
+      // Tap without dragging selects the prop so the Size/Tilt/Layer toolbar updates
+      renderAll();
     }
     lanesEl.addEventListener('pointerup', finishPropDrag);
     lanesEl.addEventListener('pointercancel', finishPropDrag);
@@ -2334,11 +2973,12 @@
         if (item) {
           ensurePropUnlocked(childId, itemId);
           const eqMap = getEquippedPropMap(childId);
-          eqMap[itemId] = { id: itemId, x: item.defaultX, y: item.defaultY };
+          eqMap[itemId] = getDefaultPropState(item);
           saveEquippedPropMap(childId, eqMap);
           dressUpEditChild = childId;
+          selectedDressUpProp = itemId;
           saveState();
-          sfx.sparkle();
+          playSound('sparkle');
           showToast('✨ Drag ' + item.name + ' anywhere in ' + CHILD_CONFIG[childId].name + "'s habitat!", CHILD_CONFIG[childId].confetti);
         }
         closeModal();
@@ -2351,16 +2991,28 @@
         const item = getDressUpItem(childId, itemId);
         if (!item || !isPropUnlocked(childId, itemId)) return;
         const eqMap = getEquippedPropMap(childId);
-        if (eqMap[itemId]) delete eqMap[itemId];
-        else eqMap[itemId] = { id: itemId, x: item.defaultX, y: item.defaultY };
+        if (eqMap[itemId]) {
+          delete eqMap[itemId];
+          if (selectedDressUpProp === itemId) selectedDressUpProp = null;
+        } else {
+          eqMap[itemId] = getDefaultPropState(item);
+          selectedDressUpProp = itemId;
+        }
         saveEquippedPropMap(childId, eqMap);
-        sfx.sparkle(); saveState(); openWardrobeModal(childId); return;
+        playSound('sparkle'); saveState(); openWardrobeModal(childId); return;
       }
 
       const moveBtn = e.target.closest('[data-wardrobe-move]');
       if (moveBtn) {
         const childId = moveBtn.dataset.wardrobeMove;
-        dressUpEditChild = (dressUpEditChild === childId) ? null : childId;
+        if (dressUpEditChild === childId) {
+          dressUpEditChild = null;
+          selectedDressUpProp = null;
+        } else {
+          dressUpEditChild = childId;
+          const eqKeys = Object.keys(getEquippedPropMap(childId));
+          selectedDressUpProp = eqKeys.length ? eqKeys[0] : null;
+        }
         closeModal();
         renderAll();
         return;
@@ -2371,10 +3023,10 @@
         const childId = resetSpotsBtn.dataset.wardrobeReset;
         const eqMap = getEquippedPropMap(childId);
         CHILD_CONFIG[childId].dressUpItems.forEach(it => {
-          if (eqMap[it.id]) eqMap[it.id] = { id: it.id, x: it.defaultX, y: it.defaultY };
+          if (eqMap[it.id]) eqMap[it.id] = getDefaultPropState(it);
         });
         saveEquippedPropMap(childId, eqMap);
-        sfx.pop(); saveState(); openWardrobeModal(childId); return;
+        playSound('pop'); saveState(); openWardrobeModal(childId); return;
       }
 
       const hZoom = e.target.closest('[data-hybrid-zoom]');
@@ -2419,6 +3071,9 @@
 
     renderAll();
     initFirebase();
+    setInterval(function() {
+      if (appState.autoSleepy && appState.autoSleepy.enabled) applySkyAndQuietState();
+    }, 60000);
   </script>
 </body>
 </html>

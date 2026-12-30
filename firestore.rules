@@ -32,7 +32,7 @@ rules_version = '2';
 //
 // Collection: dinocorn_households
 // Document ID: ROBINS_FAMILY (exact secret household code)
-// Fields (all required on create and update):
+// Fields (9 required, 4 optional on create and update):
 //   - parentPin: string (required, exactly 4 digits) - Parent dashboard PIN
 //   - nestDrops: number (required, 0..100000) - Shared nest progress drops
 //   - nestTarget: number (required, 1..10000) - Drops needed to hatch hybrid
@@ -52,6 +52,17 @@ rules_version = '2';
 //   - rewards: list (required, max 100 items) - Reward store catalog
 //   - vouchers: list (required, max 1000 items) - Claimed reward vouchers
 //   - logs: list (required, max 2000 items) - Parent award/undo history
+//   - skyMode: string (optional, 'day' | 'dusk' | 'sleepy') - Island sky theme
+//   - quietMode: string (optional, 'normal' | 'quiet' | 'mute') - Audio level
+//   - autoSleepy: map (optional, keys exactly: enabled, sleepHour, wakeHour)
+//       - enabled: bool (required) - Auto-enable sleepy sky schedule
+//       - sleepHour: number (required, 0..23) - Hour sleepy mode starts
+//       - wakeHour: number (required, 0..23) - Hour daytime mode resumes
+//   - lastCheer: map | null (optional) - Latest sibling cheer event
+//       - id: string (required, 1..60 chars)
+//       - from: string (required, 'rocky' | 'riley' | 'nellie')
+//       - to: string (required, 'rocky' | 'riley' | 'nellie')
+//       - ts: number (required, >= 0)
 //
 // ===============================================================
 
@@ -134,8 +145,40 @@ service cloud.firestore {
         isValidChildState(children.nellie);
     }
 
+    function isValidSkyMode(mode) {
+      return mode is string && mode in ['day', 'dusk', 'sleepy'];
+    }
+
+    function isValidQuietMode(mode) {
+      return mode is string && mode in ['normal', 'quiet', 'mute'];
+    }
+
+    function isValidAutoSleepy(cfg) {
+      let keys = ['enabled', 'sleepHour', 'wakeHour'];
+      return cfg is map &&
+        cfg.keys().hasOnly(keys) &&
+        cfg.keys().hasAll(keys) &&
+        cfg.enabled is bool &&
+        isBoundedNumber(cfg.sleepHour, 0, 23) &&
+        isBoundedNumber(cfg.wakeHour, 0, 23);
+    }
+
+    function isValidCheer(cheer) {
+      let keys = ['id', 'from', 'to', 'ts'];
+      let childKeys = ['rocky', 'riley', 'nellie'];
+      return cheer == null || (
+        cheer is map &&
+        cheer.keys().hasOnly(keys) &&
+        cheer.keys().hasAll(keys) &&
+        isBoundedString(cheer.id, 1, 60) &&
+        cheer.from is string && cheer.from in childKeys &&
+        cheer.to is string && cheer.to in childKeys &&
+        (cheer.ts is int || cheer.ts is float) && cheer.ts >= 0
+      );
+    }
+
     function isValidHousehold(data) {
-      let allowed = [
+      let required = [
         'parentPin',
         'nestDrops',
         'nestTarget',
@@ -146,8 +189,23 @@ service cloud.firestore {
         'vouchers',
         'logs'
       ];
+      let allowed = [
+        'parentPin',
+        'nestDrops',
+        'nestTarget',
+        'unlockedHybrids',
+        'lastCelebration',
+        'children',
+        'rewards',
+        'vouchers',
+        'logs',
+        'skyMode',
+        'quietMode',
+        'autoSleepy',
+        'lastCheer'
+      ];
       return hasOnlyAllowedFields(allowed) &&
-        hasRequiredFields(allowed) &&
+        hasRequiredFields(required) &&
         data.parentPin is string &&
         data.parentPin.matches('^[0-9]{4}$') &&
         isBoundedNumber(data.nestDrops, 0, 100000) &&
@@ -157,7 +215,11 @@ service cloud.firestore {
         isValidChildren(data.children) &&
         isValidList(data.rewards, 100) &&
         isValidList(data.vouchers, 1000) &&
-        isValidList(data.logs, 2000);
+        isValidList(data.logs, 2000) &&
+        (!('skyMode' in data) || isValidSkyMode(data.skyMode)) &&
+        (!('quietMode' in data) || isValidQuietMode(data.quietMode)) &&
+        (!('autoSleepy' in data) || isValidAutoSleepy(data.autoSleepy)) &&
+        (!('lastCheer' in data) || isValidCheer(data.lastCheer));
     }
 
     // ---------------------------------------------------------------
