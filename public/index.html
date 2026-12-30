@@ -596,39 +596,203 @@
     const HOUSEHOLD_COLLECTION = "dinocorn_households";
     let roomCode = "ROBINS_FAMILY";
 
+    // ============================================================
+    // AUDIO ENGINE (Shared AudioContext + Master GainNode + MP3 Buffers)
+    // ============================================================
+    const AUDIO_VERSION = '4';
+    const AUDIO_CLIP_MAP = {
+      'sfx-amber': '/assets/audio/sfx-amber.mp3?v=' + AUDIO_VERSION,
+      'sfx-gem': '/assets/audio/sfx-gem.mp3?v=' + AUDIO_VERSION,
+      'sfx-cheer': '/assets/audio/sfx-cheer.mp3?v=' + AUDIO_VERSION,
+      'sfx-shop-claim': '/assets/audio/sfx-shop-claim.mp3?v=' + AUDIO_VERSION,
+      'sfx-egg-tap': '/assets/audio/sfx-egg-tap.mp3?v=' + AUDIO_VERSION,
+      'sfx-egg-crack': '/assets/audio/sfx-egg-crack.mp3?v=' + AUDIO_VERSION,
+      'sfx-hatch-fanfare': '/assets/audio/sfx-hatch-fanfare.mp3?v=' + AUDIO_VERSION,
+      'sfx-rocky-roar': '/assets/audio/sfx-rocky-roar.mp3?v=' + AUDIO_VERSION,
+      'sfx-riley-thunder': '/assets/audio/sfx-riley-thunder.mp3?v=' + AUDIO_VERSION,
+      'sfx-nellie-sparkle': '/assets/audio/sfx-nellie-sparkle.mp3?v=' + AUDIO_VERSION,
+      'voice-rocky-praise': '/assets/audio/voice-rocky-praise.mp3?v=' + AUDIO_VERSION,
+      'voice-rocky-hatch': '/assets/audio/voice-rocky-hatch.mp3?v=' + AUDIO_VERSION,
+      'voice-riley-praise': '/assets/audio/voice-riley-praise.mp3?v=' + AUDIO_VERSION,
+      'voice-riley-hatch': '/assets/audio/voice-riley-hatch.mp3?v=' + AUDIO_VERSION,
+      'voice-nellie-praise': '/assets/audio/voice-nellie-praise.mp3?v=' + AUDIO_VERSION,
+      'voice-nellie-hatch': '/assets/audio/voice-nellie-hatch.mp3?v=' + AUDIO_VERSION,
+      'voice-dinocorn': '/assets/audio/voice-dinocorn.mp3?v=' + AUDIO_VERSION
+    };
+
     class SoundFX {
       constructor() {
         this.ctx = null;
+        this.masterGain = null;
         this.enabled = true;
         this.quietMode = 'normal'; // 'normal' | 'quiet' | 'mute'
+        this.buffers = {};
+        this.failed = {};
+        this.loading = {};
+        this.preloadStarted = false;
+        this.unlockedSilent = false;
+        this.activeVoiceSource = null;
+        this.voiceCooldowns = {};
       }
       canPlay() {
         return this.enabled && this.quietMode !== 'mute';
       }
-      volScale() {
-        return this.quietMode === 'quiet' ? 0.32 : 1.0;
+      masterGainValue() {
+        if (!this.canPlay()) return 0;
+        return this.quietMode === 'quiet' ? 0.28 : 1.0;
       }
-      unlock() {
+      updateMasterGain() {
+        if (!this.ctx || !this.masterGain) return;
+        try {
+          this.masterGain.gain.setValueAtTime(this.masterGainValue(), this.ctx.currentTime);
+        } catch (_) {}
+      }
+      ensureContext() {
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) this.ctx = new AudioCtx();
+          if (!AudioCtx) return null;
+          try {
+            this.ctx = new AudioCtx();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.setValueAtTime(this.masterGainValue(), this.ctx.currentTime);
+            this.masterGain.connect(this.ctx.destination);
+          } catch (_) {
+            return null;
+          }
         }
-        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        return this.ctx;
+      }
+      getOutputNode() {
+        this.ensureContext();
+        return this.masterGain || (this.ctx ? this.ctx.destination : null);
+      }
+      unlock() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        this.updateMasterGain();
+        if (ctx.state === 'suspended') {
+          try { ctx.resume(); } catch (_) {}
+        }
+        // Tiny 1-sample silent buffer for older iOS Safari audio unlock
+        if (!this.unlockedSilent) {
+          this.unlockedSilent = true;
+          try {
+            const silent = ctx.createBuffer(1, 1, 22050);
+            const src = ctx.createBufferSource();
+            src.buffer = silent;
+            src.connect(ctx.destination);
+            src.start(0);
+          } catch (_) {}
+        }
+        this.preloadAll();
+      }
+      preloadAll() {
+        if (this.preloadStarted) return;
+        this.preloadStarted = true;
+        const keys = Object.keys(AUDIO_CLIP_MAP);
+        for (let i = 0; i < keys.length; i++) {
+          this.loadBuffer(keys[i]);
+        }
+      }
+      loadBuffer(key) {
+        const url = AUDIO_CLIP_MAP[key];
+        if (!url || this.buffers[key] || this.loading[key] || this.failed[key]) return;
+        const ctx = this.ensureContext();
+        if (!ctx || typeof window.fetch !== 'function') return;
+        this.loading[key] = true;
+        const self = this;
+        window.fetch(url)
+          .then(function(res) {
+            if (!res || !res.ok) throw new Error('missing');
+            return res.arrayBuffer();
+          })
+          .then(function(arrBuf) {
+            // Callback form for older iPad Safari compatibility
+            ctx.decodeAudioData(
+              arrBuf,
+              function(decoded) {
+                self.buffers[key] = decoded;
+                self.loading[key] = false;
+              },
+              function() {
+                self.failed[key] = true;
+                self.loading[key] = false;
+              }
+            );
+          })
+          .catch(function() {
+            self.failed[key] = true;
+            self.loading[key] = false;
+          });
+      }
+      stopActiveVoice() {
+        if (this.activeVoiceSource) {
+          try { this.activeVoiceSource.stop(0); } catch (_) {}
+          this.activeVoiceSource = null;
+        }
+      }
+      playBuffer(key, opts) {
+        if (!this.canPlay()) return false;
+        this.unlock();
+        const buf = this.buffers[key];
+        const ctx = this.ctx;
+        const out = this.getOutputNode();
+        if (!buf || !ctx || !out) {
+          if (!buf) this.loadBuffer(key);
+          return false;
+        }
+        const options = opts || {};
+        const gainVal = (typeof options.gain === 'number') ? options.gain : 1.0;
+        const rate = (typeof options.rate === 'number') ? options.rate : 1.0;
+        const offset = (typeof options.delay === 'number') ? Math.max(0, options.delay) : 0;
+        const isVoice = Boolean(options.isVoice);
+        if (isVoice) this.stopActiveVoice();
+        try {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.setValueAtTime(rate, ctx.currentTime + offset);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(gainVal, ctx.currentTime + offset);
+          src.connect(g);
+          g.connect(out);
+          if (isVoice) {
+            this.activeVoiceSource = src;
+            const self = this;
+            src.onended = function() {
+              if (self.activeVoiceSource === src) self.activeVoiceSource = null;
+            };
+          }
+          src.start(ctx.currentTime + offset);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+      playVoice(key, cooldownMs, forceIgnoreCooldown) {
+        if (!this.canPlay()) return false;
+        const now = Date.now();
+        const cd = (typeof cooldownMs === 'number') ? cooldownMs : 2000;
+        if (!forceIgnoreCooldown && cd > 0) {
+          const last = this.voiceCooldowns[key] || 0;
+          if (now - last < cd) return false;
+        }
+        this.voiceCooldowns[key] = now;
+        return this.playBuffer(key, { isVoice: true, gain: 1.0 });
       }
       playTone(freq, duration = 0.2, type = 'sine', vol = 0.18, startTimeOffset = 0) {
         if (!this.canPlay()) return;
         this.unlock();
-        if (!this.ctx) return;
-        const scaledVol = Math.max(0.002, vol * this.volScale());
+        const out = this.getOutputNode();
+        if (!this.ctx || !out) return;
         const now = this.ctx.currentTime + startTimeOffset;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(scaledVol, now);
+        gain.gain.setValueAtTime(Math.max(0.002, vol), now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(out);
         osc.start(now);
         osc.stop(now + duration);
       }
@@ -638,7 +802,8 @@
       roar() {
         if (!this.canPlay()) return;
         this.unlock();
-        if (!this.ctx) return;
+        const out = this.getOutputNode();
+        if (!this.ctx || !out) return;
         const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
@@ -648,16 +813,17 @@
         gain.gain.setValueAtTime(0.22, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(out);
         osc.start(now);
         osc.stop(now + 0.5);
       }
       crunch() {
         if (!this.canPlay()) return;
         this.unlock();
-        if (!this.ctx) return;
+        const out = this.getOutputNode();
+        if (!this.ctx || !out) return;
         const now = this.ctx.currentTime;
-        const bufferSize = this.ctx.sampleRate * 0.1;
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.1);
         const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
         const data = buffer.getChannelData(0);
         for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
@@ -667,7 +833,7 @@
         gain.gain.setValueAtTime(0.25, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
         noise.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(out);
         noise.start(now);
       }
       sparkle() {
@@ -676,7 +842,8 @@
       pop() {
         if (!this.canPlay()) return;
         this.unlock();
-        if (!this.ctx) return;
+        const out = this.getOutputNode();
+        if (!this.ctx || !out) return;
         const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
@@ -686,7 +853,7 @@
         gain.gain.setValueAtTime(0.2, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(out);
         osc.start(now);
         osc.stop(now + 0.12);
       }
@@ -703,10 +870,10 @@
         ].forEach(n => this.playTone(n.f, n.d, 'triangle', 0.22, n.t));
       }
       toyHorn() {
-        // Rocky's Roar Horn: goofy low dino horn/roar wobble
         if (!this.canPlay()) return;
         this.unlock();
-        if (!this.ctx) return;
+        const out = this.getOutputNode();
+        if (!this.ctx || !out) return;
         const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const lfo = this.ctx.createOscillator();
@@ -726,7 +893,7 @@
         gain.gain.linearRampToValueAtTime(0.2, now + 0.04);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(out);
         lfo.start(now);
         osc.start(now);
         lfo.stop(now + 0.66);
@@ -734,12 +901,11 @@
         this.playTone(220, 0.22, 'triangle', 0.12, 0.05);
       }
       toyShield() {
-        // Riley's Thunder Shield: booming thunder stomp + metallic clang
         if (!this.canPlay()) return;
         this.unlock();
-        if (!this.ctx) return;
+        const out = this.getOutputNode();
+        if (!this.ctx || !out) return;
         const now = this.ctx.currentTime;
-        // Boom
         const boom = this.ctx.createOscillator();
         const boomGain = this.ctx.createGain();
         boom.type = 'sine';
@@ -748,18 +914,15 @@
         boomGain.gain.setValueAtTime(0.32, now);
         boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
         boom.connect(boomGain);
-        boomGain.connect(this.ctx.destination);
+        boomGain.connect(out);
         boom.start(now);
         boom.stop(now + 0.5);
-        // Thunder crack noise
         this.crunch();
-        // Metallic clang
         [587.33, 830.61, 1174.66, 1567.98].forEach((f, i) => {
           this.playTone(f, 0.35 - i * 0.04, 'square', 0.07, 0.03 + i * 0.012);
         });
       }
       toyWand() {
-        // Nellie's Star Wand: sparkling harp arpeggio chime
         const notes = [659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98, 2093.0];
         notes.forEach((f, i) => {
           this.playTone(f, 0.34, 'sine', 0.13, i * 0.048);
@@ -769,15 +932,55 @@
         if (!this.canPlay()) return;
         this.unlock();
         if (!this.ctx) return;
+        const out = this.getOutputNode();
         const now = this.ctx.currentTime;
+
+        // If MP3 buffers are loaded, blend/sequence pitch-shifted clips + twinkle synth layer!
+        const hasRoar = Boolean(this.buffers['sfx-rocky-roar']);
+        const hasThunder = Boolean(this.buffers['sfx-riley-thunder']);
+        const hasSparkle = Boolean(this.buffers['sfx-nellie-sparkle']);
+        if (hasRoar || hasThunder || hasSparkle) {
+          if (hybridId === 'sparkle-rex') {
+            if (hasRoar) this.playBuffer('sfx-rocky-roar', { rate: 0.9, gain: 0.95 });
+            if (hasSparkle) this.playBuffer('sfx-nellie-sparkle', { rate: 1.05, delay: 0.22, gain: 0.9 });
+            [1046.5, 1318.51, 1567.98].forEach((f, i) => this.playTone(f, 0.22, 'sine', 0.09, 0.26 + i * 0.05));
+            return;
+          } else if (hybridId === 'rainbow-raptor') {
+            if (hasRoar) this.playBuffer('sfx-rocky-roar', { rate: 1.45, gain: 0.72 });
+            if (hasSparkle) this.playBuffer('sfx-nellie-sparkle', { rate: 1.25, delay: 0.16, gain: 0.9 });
+            [1174.66, 1567.98, 2093.0].forEach((f, i) => this.playTone(f, 0.2, 'sine', 0.09, 0.22 + i * 0.045));
+            return;
+          } else if (hybridId === 'captain-stomp') {
+            if (hasThunder) this.playBuffer('sfx-riley-thunder', { rate: 0.85, gain: 0.95 });
+            if (hasRoar) this.playBuffer('sfx-rocky-roar', { rate: 0.78, delay: 0.2, gain: 0.75 });
+            [523.25, 659.25, 783.99].forEach((f, i) => this.playTone(f, 0.18, 'triangle', 0.11, 0.28 + i * 0.07));
+            return;
+          } else if (hybridId === 'disco-stego') {
+            if (hasThunder) this.playBuffer('sfx-riley-thunder', { rate: 1.35, gain: 0.72 });
+            if (hasRoar) this.playBuffer('sfx-rocky-roar', { rate: 1.15, delay: 0.18, gain: 0.78 });
+            if (hasSparkle) this.playBuffer('sfx-nellie-sparkle', { rate: 1.4, delay: 0.36, gain: 0.85 });
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.playTone(f, 0.12, 'square', 0.055, i * 0.09));
+            return;
+          } else if (hybridId === 'cloud-bronto') {
+            if (hasRoar) this.playBuffer('sfx-rocky-roar', { rate: 0.65, gain: 0.6 });
+            if (hasSparkle) this.playBuffer('sfx-nellie-sparkle', { rate: 0.85, delay: 0.14, gain: 0.95 });
+            [987.77, 1318.51, 1760.0].forEach((f, i) => this.playTone(f, 0.3, 'sine', 0.09, 0.18 + i * 0.08));
+            return;
+          } else if (hybridId === 'sparkle-dactyl') {
+            if (hasSparkle) this.playBuffer('sfx-nellie-sparkle', { rate: 1.5, gain: 0.95 });
+            if (hasThunder) this.playBuffer('sfx-riley-thunder', { rate: 1.6, delay: 0.16, gain: 0.65 });
+            [1318.51, 1760.0, 2349.32].forEach((f, i) => this.playTone(f, 0.2, 'triangle', 0.08, 0.12 + i * 0.05));
+            return;
+          }
+        }
+
+        // Built-in Web Audio synthesis fallback
         if (hybridId === 'sparkle-rex') {
-          // Bass dino roar + twinkle harp
           this.roar();
           [783.99, 987.77, 1174.66, 1567.98, 2093.0].forEach((f, i) => {
             this.playTone(f, 0.28, 'sine', 0.12, 0.22 + i * 0.055);
           });
         } else if (hybridId === 'rainbow-raptor') {
-          // Chirpy raptor trill + rising sparkle chime
           [0, 0.09, 0.18].forEach((t, idx) => {
             const osc = this.ctx.createOscillator();
             const g = this.ctx.createGain();
@@ -787,7 +990,7 @@
             g.gain.setValueAtTime(0.16, now + t);
             g.gain.exponentialRampToValueAtTime(0.001, now + t + 0.085);
             osc.connect(g);
-            g.connect(this.ctx.destination);
+            g.connect(out || this.ctx.destination);
             osc.start(now + t);
             osc.stop(now + t + 0.09);
           });
@@ -795,7 +998,6 @@
             this.playTone(f, 0.26, 'sine', 0.12, 0.28 + i * 0.05);
           });
         } else if (hybridId === 'captain-stomp') {
-          // Heavy stomp + horn fanfare
           const stomp = this.ctx.createOscillator();
           const sg = this.ctx.createGain();
           stomp.type = 'sine';
@@ -804,7 +1006,7 @@
           sg.gain.setValueAtTime(0.32, now);
           sg.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
           stomp.connect(sg);
-          sg.connect(this.ctx.destination);
+          sg.connect(out || this.ctx.destination);
           stomp.start(now);
           stomp.stop(now + 0.38);
           this.crunch();
@@ -815,7 +1017,6 @@
             { f: 783.99, t: 0.62, d: 0.38 }
           ].forEach(n => this.playTone(n.f, n.d, 'sawtooth', 0.09, n.t));
         } else if (hybridId === 'disco-stego') {
-          // Funky synth bounce + roar
           [
             { f: 261.63, t: 0.0, d: 0.11 },
             { f: 329.63, t: 0.11, d: 0.11 },
@@ -832,11 +1033,10 @@
           rg.gain.setValueAtTime(0.16, now + 0.48);
           rg.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
           r.connect(rg);
-          rg.connect(this.ctx.destination);
+          rg.connect(out || this.ctx.destination);
           r.start(now + 0.48);
           r.stop(now + 0.9);
         } else if (hybridId === 'cloud-bronto') {
-          // Gentle booming hum + fairy wind chime
           const hum = this.ctx.createOscillator();
           const hg = this.ctx.createGain();
           hum.type = 'sine';
@@ -846,14 +1046,13 @@
           hg.gain.linearRampToValueAtTime(0.2, now + 0.12);
           hg.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
           hum.connect(hg);
-          hg.connect(this.ctx.destination);
+          hg.connect(out || this.ctx.destination);
           hum.start(now);
           hum.stop(now + 0.8);
           [987.77, 1174.66, 1479.98, 1760.0, 2349.32].forEach((f, i) => {
             this.playTone(f, 0.36, 'sine', 0.11, 0.16 + i * 0.075);
           });
         } else if (hybridId === 'sparkle-dactyl') {
-          // Soaring whistle + glittery pop
           const w = this.ctx.createOscillator();
           const wg = this.ctx.createGain();
           w.type = 'sine';
@@ -863,7 +1062,7 @@
           wg.gain.setValueAtTime(0.14, now);
           wg.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
           w.connect(wg);
-          wg.connect(this.ctx.destination);
+          wg.connect(out || this.ctx.destination);
           w.start(now);
           w.stop(now + 0.54);
           setTimeout(() => { this.pop(); }, 280);
@@ -875,7 +1074,6 @@
         }
       }
       cheer() {
-        // Gentle joyful chirp for sibling cheers (honours quietMode)
         [
           { f: 659.25, t: 0, d: 0.1 },
           { f: 880.0, t: 0.08, d: 0.12 },
@@ -886,36 +1084,59 @@
 
     const sfx = new SoundFX();
 
-    // Clean audio hook: tries /assets/audio/<key>.mp3 if pre-cached, else falls back cleanly to Web Audio synth
-    const AUDIO_CLIP_MAP = {};
+    // Unlock shared AudioContext & preload MP3 buffers on first user gesture anywhere on page
+    function unlockAudioOnGesture() {
+      sfx.unlock();
+    }
+    window.addEventListener('pointerdown', unlockAudioOnGesture, { passive: true, capture: true });
+    window.addEventListener('touchstart', unlockAudioOnGesture, { passive: true, capture: true });
+    window.addEventListener('click', unlockAudioOnGesture, { passive: true, capture: true });
+
+    // Unified sound helper: tries cached MP3 AudioBuffer, falls back cleanly to Web Audio synth
+    const KEY_TO_CLIP = {
+      'amber': 'sfx-amber',
+      'gem': 'sfx-gem',
+      'cheer': 'sfx-cheer',
+      'shop-claim': 'sfx-shop-claim',
+      'egg-tap': 'sfx-egg-tap',
+      'egg-crack': 'sfx-egg-crack',
+      'fanfare': 'sfx-hatch-fanfare',
+      'hatch-fanfare': 'sfx-hatch-fanfare',
+      'horn': 'sfx-rocky-roar',
+      'roar': 'sfx-rocky-roar',
+      'shield': 'sfx-riley-thunder',
+      'wand': 'sfx-nellie-sparkle',
+      'sparkle': 'sfx-nellie-sparkle'
+    };
+
     function playSound(key, arg) {
       if (!sfx.canPlay()) return;
-      const clipUrl = AUDIO_CLIP_MAP[key];
-      if (clipUrl) {
-        try {
-          const audio = new Audio(clipUrl);
-          audio.volume = sfx.quietMode === 'quiet' ? 0.32 : 1.0;
-          const p = audio.play();
-          if (p && typeof p.catch === 'function') {
-            p.catch(function() { playSoundSynthFallback(key, arg); });
-          }
-          return;
-        } catch (_) {}
+      if (key === 'hybrid') {
+        sfx.playHybridSound(arg);
+        return;
       }
+      if (key.indexOf('voice-') === 0) {
+        const force = Boolean(arg && arg.force);
+        const cd = (arg && typeof arg.cooldown === 'number') ? arg.cooldown : 2000;
+        sfx.playVoice(key, cd, force);
+        return;
+      }
+      const clipKey = AUDIO_CLIP_MAP[key] ? key : (KEY_TO_CLIP[key] || null);
+      if (clipKey && sfx.playBuffer(clipKey, { gain: 1.0 })) return;
       playSoundSynthFallback(key, arg);
     }
 
     function playSoundSynthFallback(key, arg) {
       if (key === 'wakeUp') sfx.wakeUp();
       else if (key === 'roar') sfx.roar();
-      else if (key === 'crunch') sfx.crunch();
-      else if (key === 'sparkle') sfx.sparkle();
+      else if (key === 'crunch' || key === 'egg-tap' || key === 'egg-crack') sfx.crunch();
+      else if (key === 'sparkle' || key === 'amber' || key === 'gem' || key === 'sfx-amber' || key === 'sfx-gem' || key === 'sfx-nellie-sparkle') sfx.sparkle();
       else if (key === 'pop') sfx.pop();
       else if (key === 'crystal') sfx.crystal(arg || 0);
-      else if (key === 'fanfare') sfx.fanfare();
-      else if (key === 'cheer') sfx.cheer();
-      else if (key === 'horn') sfx.toyHorn();
-      else if (key === 'shield') sfx.toyShield();
+      else if (key === 'fanfare' || key === 'hatch-fanfare' || key === 'sfx-hatch-fanfare' || key === 'shop-claim' || key === 'sfx-shop-claim') sfx.fanfare();
+      else if (key === 'cheer' || key === 'sfx-cheer') sfx.cheer();
+      else if (key === 'horn' || key === 'sfx-rocky-roar') sfx.toyHorn();
+      else if (key === 'shield' || key === 'sfx-riley-thunder') sfx.toyShield();
       else if (key === 'wand') sfx.toyWand();
       else if (key === 'hybrid') sfx.playHybridSound(arg);
       else sfx.sparkle();
@@ -1262,9 +1483,9 @@
     }
 
     function playInteractiveToySound(childId, soundKey) {
-      if (soundKey === 'horn' || childId === 'rocky') sfx.toyHorn();
-      else if (soundKey === 'shield' || childId === 'riley') sfx.toyShield();
-      else sfx.toyWand();
+      if (soundKey === 'horn' || childId === 'rocky') playSound('horn');
+      else if (soundKey === 'shield' || childId === 'riley') playSound('shield');
+      else playSound('wand');
     }
 
     function escapeHtml(value) {
@@ -1337,6 +1558,7 @@
       document.body.setAttribute('data-sky', sky);
       const qm = (appState.quietMode === 'quiet' || appState.quietMode === 'mute') ? appState.quietMode : 'normal';
       sfx.quietMode = qm;
+      sfx.updateMasterGain();
       const skyBtn = document.getElementById('btn-sky-toggle');
       if (skyBtn) {
         skyBtn.textContent = sky === 'sleepy' ? '🌙' : (sky === 'dusk' ? '🌇' : '☀️');
@@ -2034,17 +2256,24 @@
 
       const btn = document.getElementById('stomp-egg-btn');
       const box = document.getElementById('mg-stomp-box');
+      let lastCrackLvl = 0;
       btn.addEventListener('click', () => {
         taps++;
-        sfx.crunch();
+        const crackLvl = Math.ceil((taps / target) * 4);
+        if (crackLvl > lastCrackLvl && taps < target) {
+          lastCrackLvl = crackLvl;
+          playSound('egg-crack');
+        } else {
+          playSound('egg-tap');
+        }
         box.classList.remove('animate-shake');
         void box.offsetWidth;
         box.classList.add('animate-shake');
         document.getElementById('stomp-bar').style.width = `${Math.min(100, (taps / target) * 100)}%`;
         document.getElementById('stomp-count').textContent = `${taps} / ${target}`;
-        document.getElementById('stomp-egg-svg').innerHTML = renderEggSVG(childId, Math.ceil((taps / target) * 4), 'w-48 h-48');
+        document.getElementById('stomp-egg-svg').innerHTML = renderEggSVG(childId, crackLvl, 'w-48 h-48');
         if (taps >= target) {
-          sfx.roar();
+          playSound('roar');
           launchConfetti(cfg.confetti, 90);
           closeModal();
           onComplete();
@@ -2266,7 +2495,8 @@
         el.querySelector('span:last-child').textContent = 'READY! ✓';
         if (locked.rocky && locked.riley && locked.nellie) {
           document.getElementById('launch-box').classList.add('animate-shake');
-          sfx.fanfare();
+          playSound('hatch-fanfare');
+          setTimeout(() => { playSound('voice-dinocorn', { cooldown: 0 }); }, 450);
           launchConfetti(['#10b981', '#2563eb', '#ec4899', '#84cc16', '#38bdf8', '#f9a8d4'], 140);
           setTimeout(() => {
             const nextHybrid = HYBRIDS.find(h => appState.unlockedHybrids.indexOf(h.id) === -1) || HYBRIDS[HYBRIDS.length - 1];
@@ -2494,6 +2724,17 @@
               <button id="btn-unlock-all-preview" type="button" class="btn-chunky py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-xs font-bold text-amber-200">✨ Unlock All Dress-Up &amp; Stickers (Preview)</button>
               <button id="btn-reset-unlocks" type="button" class="btn-chunky py-2.5 px-3 rounded-xl ${confirmResetUnlocks ? 'bg-rose-600 border-white text-white animate-pulse' : 'bg-rose-500/20 hover:bg-rose-500/30 border-rose-500/50 text-rose-200'} border text-xs font-bold">${confirmResetUnlocks ? '⚠️ Tap Again to Confirm Reset' : '↺ Reset Unlocks (Start Fresh)'}</button>
             </div>
+            <div class="mt-3 pt-3 border-t border-slate-800">
+              <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider mb-1.5">🔊 Test Audio</div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                <button type="button" data-test-audio="voice-rocky-praise" class="btn-chunky py-2 px-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-[11px] font-bold text-emerald-200">Rocky Voice</button>
+                <button type="button" data-test-audio="voice-riley-praise" class="btn-chunky py-2 px-2 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 border border-blue-500/50 text-[11px] font-bold text-sky-200">Riley Voice</button>
+                <button type="button" data-test-audio="voice-nellie-praise" class="btn-chunky py-2 px-2 rounded-xl bg-pink-600/25 hover:bg-pink-600/40 border border-pink-500/50 text-[11px] font-bold text-pink-200">Nellie Voice</button>
+                <button type="button" data-test-audio="voice-dinocorn" class="btn-chunky py-2 px-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-400/50 text-[11px] font-bold text-purple-200">Dinocorn Voice</button>
+                <button type="button" data-test-audio="sfx-hatch-fanfare" class="col-span-2 sm:col-span-1 btn-chunky py-2 px-2 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/50 text-[11px] font-bold text-amber-200">SFX Test</button>
+              </div>
+              <p class="mt-1.5 text-[10px] text-slate-400">If silent on iPhone/iPad, check Silent Mode is off and tap the screen once.</p>
+            </div>
           </div>
           <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Recent Praise Log</h4>
           <div class="flex flex-col gap-2">${logsHtml || '<div class="text-xs text-slate-500">No praises logged yet.</div>'}</div>
@@ -2671,6 +2912,12 @@
         showToast('✨ Preview Mode: All Dress-Up props & 6 Dinocorns unlocked!');
         closeModal();
       });
+      modalContent.querySelectorAll('[data-test-audio]').forEach(b => b.addEventListener('click', () => {
+        const key = b.dataset.testAudio;
+        sfx.unlock();
+        if (key && key.indexOf('voice-') === 0) playSound(key, { force: true, cooldown: 0 });
+        else playSound(key);
+      }));
       const resetUnlocksBtn = document.getElementById('btn-reset-unlocks');
       if (resetUnlocksBtn) resetUnlocksBtn.addEventListener('click', () => {
         if (!confirmResetUnlocks) {
@@ -2714,7 +2961,13 @@
       const msg = `🌟 ${names.join(' & ')} earned ${label}! (+${amber} Amber · +${gems} Gems)`;
       appState.lastCelebration = { id: String(Date.now()), message: msg, colors };
       lastSeenCelebrationId = appState.lastCelebration.id;
-      saveState(); playSound('sparkle'); launchConfetti(colors, 80); showToast(msg, colors);
+      saveState();
+      playSound('amber');
+      if (kidIds.length > 0) {
+        const firstKid = kidIds[0];
+        setTimeout(() => { playSound('voice-' + firstKid + '-praise', { cooldown: 2000 }); }, 250);
+      }
+      launchConfetti(colors, 80); showToast(msg, colors);
       kidIds.forEach(id => triggerPraiseJuice(id));
       openParentDashboard();
     }
@@ -2767,7 +3020,8 @@
         appState.lastCelebration = { id: String(Date.now()), message: unlockMsg, colors: cfg.confetti };
         lastSeenCelebrationId = appState.lastCelebration.id;
         saveState();
-        sfx.fanfare();
+        playSound('hatch-fanfare');
+        setTimeout(() => { playSound('voice-' + childId + '-hatch', { cooldown: 0 }); }, 450);
         launchConfetti(cfg.confetti, 110);
         openModal(`
           <div class="p-7 flex flex-col items-center text-center gap-4">
@@ -3064,6 +3318,7 @@
           const msg = `🎟️ ${CHILD_CONFIG[childId].name} claimed: ${reward.title}!`;
           appState.lastCelebration = { id: String(Date.now()), message: msg, colors: CHILD_CONFIG[childId].confetti };
           lastSeenCelebrationId = appState.lastCelebration.id;
+          playSound('shop-claim');
           saveState(); showToast(msg, CHILD_CONFIG[childId].confetti);
         });
       }
