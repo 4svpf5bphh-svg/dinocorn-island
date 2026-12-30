@@ -1726,10 +1726,11 @@
 
     async function saveState() {
       renderAll();
-      if (!db) return;
+      if (!db) return true;
       const docRef = doc(db, HOUSEHOLD_COLLECTION, roomCode);
       try {
         await setDoc(docRef, appState);
+        return true;
       } catch (err) {
         // Fallback if older strict firestore.rules are still deployed without optional atmosphere/cheer fields
         if (err && err.code === 'permission-denied') {
@@ -1746,12 +1747,13 @@
               logs: appState.logs
             };
             await setDoc(docRef, legacyPayload);
-            return;
+            return true;
           } catch (err2) {
             console.error('Firestore fallback save error:', err2);
           }
         }
         console.error('Firestore save error:', err);
+        return false;
       }
     }
 
@@ -2722,8 +2724,19 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button id="btn-unlock-all-preview" type="button" class="btn-chunky py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-xs font-bold text-amber-200">✨ Unlock All Dress-Up &amp; Stickers (Preview)</button>
-              <button id="btn-reset-unlocks" type="button" class="btn-chunky py-2.5 px-3 rounded-xl ${confirmResetUnlocks ? 'bg-rose-600 border-white text-white animate-pulse' : 'bg-rose-500/20 hover:bg-rose-500/30 border-rose-500/50 text-rose-200'} border text-xs font-bold">${confirmResetUnlocks ? '⚠️ Tap Again to Confirm Reset' : '↺ Reset Unlocks (Start Fresh)'}</button>
+              <button id="btn-reset-unlocks" type="button" class="btn-chunky py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 border text-xs font-bold">↺ Day 1 Fresh Start (Keep Rewards)</button>
             </div>
+            ${confirmResetUnlocks ? `
+              <div class="mt-2.5 p-3 rounded-2xl bg-rose-950/70 border-2 border-rose-400/80 flex flex-col gap-2 text-xs">
+                <div class="font-extrabold text-rose-200">⚠️ Reset island progress for Day 1?</div>
+                <p class="text-slate-200 leading-snug"><span class="font-bold text-rose-300">Wipes:</span> Magic Amber, Wish Gems, eggs &amp; hatches, Nest drops, all Voucher Tickets &amp; today's One-Claim Queue, Award Log, Dress-Up unlocks/spots, all 6 Stickers, cheers, and Sky Mode → Day.</p>
+                <p class="text-slate-200 leading-snug"><span class="font-bold text-emerald-300">Keeps:</span> Custom Rewards list, Parent PIN, Room Code, Auto-Sleepy schedule, Quiet Mode, art, and audio.</p>
+                <div class="flex gap-2 pt-1">
+                  <button id="btn-confirm-day1-reset" type="button" class="btn-chunky flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 border border-white text-white text-xs font-extrabold">Yes, Reset for Day 1</button>
+                  <button id="btn-cancel-day1-reset" type="button" class="btn-chunky flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold">Cancel</button>
+                </div>
+              </div>
+            ` : ''}
             <div class="mt-3 pt-3 border-t border-slate-800">
               <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider mb-1.5">🔊 Test Audio</div>
               <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
@@ -2920,25 +2933,81 @@
       }));
       const resetUnlocksBtn = document.getElementById('btn-reset-unlocks');
       if (resetUnlocksBtn) resetUnlocksBtn.addEventListener('click', () => {
-        if (!confirmResetUnlocks) {
-          confirmResetUnlocks = true;
-          openParentDashboard();
-          return;
-        }
+        confirmResetUnlocks = !confirmResetUnlocks;
+        openParentDashboard();
+      });
+      const cancelDay1Btn = document.getElementById('btn-cancel-day1-reset');
+      if (cancelDay1Btn) cancelDay1Btn.addEventListener('click', () => {
+        confirmResetUnlocks = false;
+        openParentDashboard();
+      });
+      const confirmDay1Btn = document.getElementById('btn-confirm-day1-reset');
+      if (confirmDay1Btn) confirmDay1Btn.addEventListener('click', async () => {
+        confirmDay1Btn.disabled = true;
+        confirmDay1Btn.textContent = 'Resetting...';
         confirmResetUnlocks = false;
         dressUpEditChild = null;
         selectedDressUpProp = null;
-        ['rocky', 'riley', 'nellie'].forEach(cid => {
-          const st = appState.children[cid];
-          st.unlockedCosmetics = [];
-          st.equippedCosmetics = [];
-          st.eggsHatched = 0;
-          st.eggProgress = 0;
-          st.eggTarget = 3;
+        editingRewardId = null;
+        editingRewardError = '';
+        lastSeenCelebrationId = null;
+        lastSeenCheerId = null;
+        lastCheerSentAt = 0;
+        if (sfx && sfx.voiceCooldowns) sfx.voiceCooldowns = {};
+
+        // Build clean Day 1 payload strictly matching firestore.rules while preserving rewards, PIN, autoSleepy & quietMode
+        const keptRewards = Array.isArray(appState.rewards)
+          ? JSON.parse(JSON.stringify(appState.rewards))
+          : JSON.parse(JSON.stringify(DEFAULT_REWARDS));
+        const keptAutoSleepy = appState.autoSleepy ? {
+          enabled: Boolean(appState.autoSleepy.enabled),
+          sleepHour: (typeof appState.autoSleepy.sleepHour === 'number') ? appState.autoSleepy.sleepHour : 19,
+          wakeHour: (typeof appState.autoSleepy.wakeHour === 'number') ? appState.autoSleepy.wakeHour : 7
+        } : { enabled: false, sleepHour: 19, wakeHour: 7 };
+        const keptQuietMode = (appState.quietMode === 'quiet' || appState.quietMode === 'mute') ? appState.quietMode : 'normal';
+        const fresh = createInitialState();
+
+        appState = {
+          parentPin: appState.parentPin || fresh.parentPin,
+          nestDrops: 0,
+          nestTarget: 35,
+          unlockedHybrids: [],
+          lastCelebration: null,
+          skyMode: 'day',
+          quietMode: keptQuietMode,
+          autoSleepy: keptAutoSleepy,
+          lastCheer: null,
+          children: fresh.children,
+          rewards: keptRewards,
+          vouchers: [],
+          logs: []
+        };
+
+        // Clear any stale cached test values from localStorage/sessionStorage without touching room code, auth, or Firebase keys
+        [window.localStorage, window.sessionStorage].forEach(store => {
+          if (!store) return;
+          try {
+            const toRemove = [];
+            for (let i = 0; i < store.length; i++) {
+              const k = store.key(i);
+              if (!k) continue;
+              const lk = k.toLowerCase();
+              if (lk.indexOf('room') !== -1 || lk.indexOf('auth') !== -1 || lk.indexOf('firebase') !== -1) continue;
+              if (lk.indexOf('dinocorn') !== -1 || lk.indexOf('voucher') !== -1 || lk.indexOf('cheer') !== -1 || lk.indexOf('progress') !== -1 || lk.indexOf('claim') !== -1) {
+                toRemove.push(k);
+              }
+            }
+            for (let j = 0; j < toRemove.length; j++) store.removeItem(toRemove[j]);
+          } catch (_) {}
         });
-        appState.unlockedHybrids = [];
-        saveState();
-        showToast('↺ All Dress-Up props & Stickers reset for Day 1!');
+
+        const savedOk = await saveState();
+        if (savedOk) {
+          playSound('sparkle');
+          showToast('Island reset for Day 1!');
+        } else {
+          showToast('⚠️ Reset saved locally — check connection to sync.');
+        }
         openParentDashboard();
       });
     }
