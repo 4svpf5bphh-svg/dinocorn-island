@@ -31,13 +31,75 @@
       user-select: text;
     }
 
-    body {
+    html, body {
       font-family: var(--font-body);
       margin: 0;
       padding: 0;
       overflow-x: hidden;
-      background: #0f172a;
+      background-color: #0f172a;
       color: #f8fafc;
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: #0f172a;
+      padding-top: calc(0.75rem + env(safe-area-inset-top));
+      padding-left: calc(0.75rem + env(safe-area-inset-left));
+      padding-right: calc(0.75rem + env(safe-area-inset-right));
+      padding-bottom: 0.5rem;
+    }
+
+    @media (min-width: 640px) {
+      .app-header {
+        padding-left: calc(1.5rem + env(safe-area-inset-left));
+        padding-right: calc(1.5rem + env(safe-area-inset-right));
+      }
+    }
+
+    .app-main {
+      padding-left: calc(0.75rem + env(safe-area-inset-left));
+      padding-right: calc(0.75rem + env(safe-area-inset-right));
+      padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+      padding-top: 0.5rem;
+    }
+
+    @media (min-width: 640px) {
+      .app-main {
+        padding-left: calc(1.5rem + env(safe-area-inset-left));
+        padding-right: calc(1.5rem + env(safe-area-inset-right));
+      }
+    }
+
+    .safe-modal-overlay {
+      padding-top: calc(0.75rem + env(safe-area-inset-top));
+      padding-right: calc(0.75rem + env(safe-area-inset-right));
+      padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+      padding-left: calc(0.75rem + env(safe-area-inset-left));
+    }
+
+    @media (min-width: 640px) {
+      .safe-modal-overlay {
+        padding-top: calc(1.5rem + env(safe-area-inset-top));
+        padding-right: calc(1.5rem + env(safe-area-inset-right));
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+        padding-left: calc(1.5rem + env(safe-area-inset-left));
+      }
+    }
+
+    .safe-toast {
+      top: calc(0.75rem + env(safe-area-inset-top));
+      padding-left: calc(1rem + env(safe-area-inset-left));
+      padding-right: calc(1rem + env(safe-area-inset-right));
+    }
+
+    .habitat-card {
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
     }
 
     h1, h2, h3, h4, .font-display {
@@ -146,12 +208,12 @@
     }
   </style>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-50 flex flex-col">
+<body class="bg-[#0f172a] text-slate-50 flex flex-col" style="min-height: 100vh; min-height: 100dvh;">
 
   <canvas id="confetti-canvas"></canvas>
 
   <!-- Friendly Sound Unlock Splash Overlay (iPad Safari Audio Guardrail) -->
-  <div id="wakeup-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-slate-950/95 backdrop-blur-md">
+  <div id="wakeup-overlay" class="safe-modal-overlay fixed inset-0 z-50 flex flex-col items-center justify-center text-center bg-slate-950/95 backdrop-blur-md">
     <div class="max-w-md w-full rounded-3xl p-8 bg-slate-900 border-2 border-slate-700 shadow-2xl">
       <div class="flex justify-center gap-3 mb-4 text-5xl">
         <span>🦖</span><span>🦄</span><span>🦕</span>
@@ -168,13 +230,13 @@
     </div>
   </div>
 
-  <div id="toast-container" class="fixed top-3 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none"></div>
+  <div id="toast-container" class="safe-toast fixed left-0 right-0 z-50 flex justify-center pointer-events-none"></div>
 
-  <header class="w-full px-3 sm:px-6 pt-3 pb-2 flex flex-col gap-2">
+  <header class="app-header w-full flex flex-col gap-2 border-b border-slate-800/60">
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
-        <div class="w-10 h-10 rounded-2xl dinocorn-gradient flex items-center justify-center text-xl shadow-md">
-          🦕
+        <div class="w-10 h-10 rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-slate-900 shrink-0">
+          <img src="/icon-512.png?v=1" alt="Dinocorn Island" class="w-full h-full object-cover" />
         </div>
         <div>
           <h1 class="text-xl sm:text-2xl font-bold font-display leading-tight tracking-wide text-white">
@@ -206,9 +268,9 @@
       </div>
     </div>
 
-    <div id="nest-banner" class="w-full rounded-2xl p-3 sm:px-5 bg-slate-900/90 border border-slate-800 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3">
+    <div id="nest-banner" class="w-full rounded-2xl p-2.5 sm:px-5 bg-slate-900/90 border border-slate-800 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-2.5">
       <div class="flex items-center gap-3 w-full sm:w-auto">
-        <div class="text-2xl sm:text-3xl">🥚✨</div>
+        <img src="/assets/egg-nest.png?v=1" alt="Dinocorn Nest Egg" class="w-12 h-12 sm:w-14 sm:h-14 object-contain drop-shadow-lg shrink-0 animate-egg-wobble" />
         <div class="flex-1">
           <div class="flex items-center justify-between sm:justify-start gap-2">
             <span class="font-display font-bold text-sm sm:text-base text-white">Dinocorn Nest</span>
@@ -229,9 +291,9 @@
     </div>
   </header>
 
-  <main id="island-lanes" class="flex-1 w-full px-3 sm:px-6 pb-6 pt-1 grid grid-cols-1 lg:grid-cols-3 gap-4"></main>
+  <main id="island-lanes" class="app-main flex-1 w-full grid grid-cols-1 lg:grid-cols-3 gap-4"></main>
 
-  <div id="modal-root" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-sm overflow-y-auto">
+  <div id="modal-root" class="safe-modal-overlay fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm overflow-y-auto">
     <div id="modal-content" class="w-full max-w-2xl rounded-3xl bg-slate-900 border-2 border-slate-700 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col"></div>
   </div>
 
@@ -410,6 +472,7 @@
     const CHILD_CONFIG = {
       rocky: {
         id: 'rocky', name: 'Rocky', age: 4, habitat: 'Jungle Ridge',
+        bgImage: '/assets/bg-rocky.png?v=1', eggImage: '/assets/egg-rocky.png?v=1',
         tokenName: 'Green Dino Tooth', tokenIcon: '🦷', stepIcon: '🐾', petType: 'T-Rex',
         primary: '#10b981', secondary: '#84cc16', dark: '#1f2937',
         cardBg: 'bg-gradient-to-b from-emerald-950/90 via-neutral-900 to-neutral-950',
@@ -422,6 +485,7 @@
       },
       riley: {
         id: 'riley', name: 'Riley', age: 4, habitat: 'Thunder Peak',
+        bgImage: '/assets/bg-riley.png?v=1', eggImage: '/assets/egg-riley.png?v=1',
         tokenName: 'Blue Lightning Tooth', tokenIcon: '⚡', stepIcon: '🦴', petType: 'Triceratops',
         primary: '#2563eb', secondary: '#38bdf8', dark: '#cbd5e1',
         cardBg: 'bg-gradient-to-b from-blue-950/90 via-slate-900 to-slate-950',
@@ -434,6 +498,7 @@
       },
       nellie: {
         id: 'nellie', name: 'Nellie', age: 6, habitat: 'Cloudburst Meadow',
+        bgImage: '/assets/bg-nellie.png?v=1', eggImage: '/assets/egg-nellie.png?v=1',
         tokenName: 'Pink Star Charm', tokenIcon: '⭐', stepIcon: '✨', petType: 'Unicorn',
         primary: '#ec4899', secondary: '#f9a8d4', dark: '#fff1f2',
         cardBg: 'bg-gradient-to-b from-pink-950/90 via-rose-950/60 to-slate-950',
@@ -654,16 +719,18 @@
 
     function renderEggSVG(childId, crackLevel = 0, sizeClass = 'w-20 h-24') {
       const cfg = CHILD_CONFIG[childId];
+      const glow = crackLevel >= 3 ? `filter: drop-shadow(0 0 18px ${cfg.secondary});` : crackLevel > 0 ? `filter: drop-shadow(0 8px 14px rgba(0,0,0,0.55));` : `filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45));`;
       const crackOpacity = Math.min(1, crackLevel * 0.25);
       return `
-        <svg viewBox="0 0 100 120" class="${sizeClass} drop-shadow-xl">
-          <path d="M50 8 C22 8 10 52 14 82 C17 104 32 114 50 114 C68 114 83 104 86 82 C90 52 78 8 50 8 Z" fill="${cfg.primary}" stroke="#ffffff" stroke-width="3" stroke-opacity="0.35"/>
-          <circle cx="34" cy="48" r="9" fill="${cfg.secondary}" opacity="0.65"/>
-          <circle cx="68" cy="72" r="12" fill="${cfg.secondary}" opacity="0.55"/>
-          <circle cx="44" cy="90" r="7" fill="${cfg.secondary}" opacity="0.6"/>
-          ${crackLevel > 0 ? `<path d="M50 26 L42 46 L56 58 L44 76 L58 92" fill="none" stroke="#ffffff" stroke-width="${2 + crackLevel * 0.4}" stroke-linecap="round" stroke-linejoin="round" opacity="${crackOpacity}"/>` : ''}
-          ${crackLevel > 2 ? `<path d="M24 62 L42 56 M76 50 L56 58" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>` : ''}
-        </svg>
+        <div class="relative ${sizeClass} flex items-center justify-center">
+          <img src="${cfg.eggImage}" alt="${cfg.name}'s Egg" class="w-full h-full object-contain select-none pointer-events-none" style="${glow}" />
+          ${crackLevel > 0 ? `
+            <svg viewBox="0 0 100 120" class="absolute inset-0 w-full h-full pointer-events-none">
+              <path d="M50 28 L42 46 L56 58 L44 76 L58 92" fill="none" stroke="#ffffff" stroke-width="${2.2 + crackLevel * 0.5}" stroke-linecap="round" stroke-linejoin="round" opacity="${crackOpacity}" />
+              ${crackLevel > 2 ? `<path d="M26 62 L42 56 M74 50 L56 58" fill="none" stroke="#fef08a" stroke-width="3.2" stroke-linecap="round" />` : ''}
+            </svg>
+          ` : ''}
+        </div>
       `;
     }
 
@@ -731,13 +798,13 @@
         }
 
         return `
-          <section class="rounded-3xl p-4 sm:p-5 border-2 ${cfg.cardBg} ${cfg.border} shadow-xl flex flex-col justify-between gap-4 relative overflow-hidden">
-            <div class="flex items-center justify-between gap-2">
+          <section class="habitat-card rounded-3xl p-4 sm:p-5 border-2 ${cfg.border} shadow-xl flex flex-col justify-between gap-4 relative overflow-hidden" style="background-image: linear-gradient(to top, rgba(15, 23, 42, 0.90) 0%, rgba(15, 23, 42, 0.50) 52%, rgba(15, 23, 42, 0.35) 100%), url('${cfg.bgImage}');">
+            <div class="flex items-center justify-between gap-2 relative z-10">
               <div>
-                <h2 class="text-2xl sm:text-3xl font-bold font-display text-white flex items-center gap-2"><span>${cfg.name}</span></h2>
-                <p class="text-xs sm:text-sm font-bold ${cfg.accentText}">${cfg.habitat}</p>
+                <h2 class="text-2xl sm:text-3xl font-bold font-display text-white flex items-center gap-2 drop-shadow-md"><span>${cfg.name}</span></h2>
+                <p class="text-xs sm:text-sm font-bold ${cfg.accentText} drop-shadow">${cfg.habitat}</p>
               </div>
-              <div class="px-3.5 py-2 rounded-2xl border ${cfg.pillBg} flex items-center gap-2 shadow">
+              <div class="px-3.5 py-2 rounded-2xl border ${cfg.pillBg} backdrop-blur-sm flex items-center gap-2 shadow">
                 <span class="text-xl">${cfg.tokenIcon}</span>
                 <div class="leading-tight">
                   <div class="text-lg font-extrabold font-display">${st.wishGems}</div>
@@ -746,39 +813,39 @@
               </div>
             </div>
 
-            <div class="flex items-center justify-around py-2 gap-2">
+            <div class="flex items-center justify-around py-2 gap-2 relative z-10">
               <button data-action="pet" data-child="${childId}" class="group flex flex-col items-center focus:outline-none">
                 <div id="pet-wrap-${childId}" class="transition-transform group-hover:scale-105">
                   ${renderPetSVG(childId, st.equippedCosmetics)}
                 </div>
-                <span class="mt-1 text-xs font-bold px-2.5 py-1 rounded-full bg-slate-900/70 border border-slate-700 text-slate-200">
+                <span class="mt-1 text-xs font-bold px-2.5 py-1 rounded-full bg-slate-950/75 border border-slate-700 text-slate-200 backdrop-blur-sm">
                   👕 Wardrobe (${st.unlockedCosmetics.length}/${cfg.cosmetics.length})
                 </span>
               </button>
 
               <div class="flex flex-col items-center">
                 <div class="${isEggReady ? 'animate-egg-ready cursor-pointer' : 'animate-egg-wobble'}" ${isEggReady ? `data-action="hatch" data-child="${childId}"` : ''}>
-                  ${renderEggSVG(childId, isEggReady ? 3 : Math.floor((st.eggProgress / st.eggTarget) * 2), 'w-20 h-24 sm:w-24 sm:h-28')}
+                  ${renderEggSVG(childId, isEggReady ? 3 : Math.floor((st.eggProgress / st.eggTarget) * 2), 'w-24 h-24 sm:w-28 sm:h-28')}
                 </div>
                 ${isEggReady ? `
                   <button data-action="hatch" data-child="${childId}" class="btn-chunky mt-2 px-4 py-2 rounded-2xl font-display font-bold text-sm shadow-lg animate-pulse ${cfg.btnBg}">
                     🎉 HATCH ME!
                   </button>
                 ` : `
-                  <span class="mt-2 text-xs font-bold text-slate-300">${st.eggTarget - st.eggProgress} more to hatch!</span>
+                  <span class="mt-2 text-xs font-bold text-slate-100 drop-shadow px-2 py-0.5 rounded-full bg-slate-950/60">${st.eggTarget - st.eggProgress} more to hatch!</span>
                 `}
               </div>
             </div>
 
-            <div class="rounded-2xl p-3 bg-slate-950/50 border border-white/10">
+            <div class="rounded-2xl p-3 bg-slate-950/70 backdrop-blur-sm border border-white/15 relative z-10">
               <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Magic Amber Trail</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-200">Magic Amber Trail</span>
                 <span class="text-xs font-bold ${cfg.accentText}">Egg #${st.eggsHatched + 1}</span>
               </div>
               <div class="flex items-center justify-center flex-wrap gap-2">${stonesHtml}</div>
             </div>
 
-            <button data-action="shop" data-child="${childId}" class="btn-chunky w-full py-3.5 px-4 rounded-2xl font-display font-bold text-base flex items-center justify-center gap-2 shadow-lg ${cfg.btnBg}">
+            <button data-action="shop" data-child="${childId}" class="btn-chunky w-full py-3.5 px-4 rounded-2xl font-display font-bold text-base flex items-center justify-center gap-2 shadow-lg relative z-10 ${cfg.btnBg}">
               <span>🎁</span><span>${cfg.name}'s Rewards Shop</span>
             </button>
           </section>
@@ -938,7 +1005,7 @@
             <div id="stomp-bar" class="h-full transition-all duration-150" style="width:0%; background:${cfg.primary};"></div>
           </div>
           <button id="stomp-egg-btn" class="my-4 focus:outline-none active:scale-90 transition-transform">
-            <div id="stomp-egg-svg">${renderEggSVG(childId, 0, 'w-44 h-52')}</div>
+            <div id="stomp-egg-svg">${renderEggSVG(childId, 0, 'w-48 h-48')}</div>
           </button>
           <div id="stomp-count" class="font-display text-2xl font-bold text-white">0 / ${target}</div>
         </div>
@@ -954,7 +1021,7 @@
         box.classList.add('animate-shake');
         document.getElementById('stomp-bar').style.width = `${Math.min(100, (taps / target) * 100)}%`;
         document.getElementById('stomp-count').textContent = `${taps} / ${target}`;
-        document.getElementById('stomp-egg-svg').innerHTML = renderEggSVG(childId, Math.ceil((taps / target) * 4), 'w-44 h-52');
+        document.getElementById('stomp-egg-svg').innerHTML = renderEggSVG(childId, Math.ceil((taps / target) * 4), 'w-48 h-48');
         if (taps >= target) {
           sfx.roar();
           launchConfetti(cfg.confetti, 90);
