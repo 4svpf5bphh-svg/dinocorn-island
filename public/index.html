@@ -517,6 +517,7 @@
           <div class="flex items-center gap-1.5 text-xs text-slate-400">
             <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
             <span id="sync-label">Connecting...</span>
+            <button id="btn-audio-unlock-pill" type="button" class="hidden ml-1 px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-200 text-[10px] font-bold">Tap for sound</button>
           </div>
         </div>
       </div>
@@ -656,11 +657,20 @@
             this.masterGain = this.ctx.createGain();
             this.masterGain.gain.setValueAtTime(this.masterGainValue(), this.ctx.currentTime);
             this.masterGain.connect(this.ctx.destination);
+            const self = this;
+            if (typeof this.ctx.addEventListener === 'function') {
+              this.ctx.addEventListener('statechange', function() { updateAudioStatusUI(); });
+            } else {
+              this.ctx.onstatechange = function() { updateAudioStatusUI(); };
+            }
           } catch (_) {
             return null;
           }
         }
         return this.ctx;
+      }
+      getAudioState() {
+        return this.ctx ? this.ctx.state : 'locked';
       }
       getOutputNode() {
         this.ensureContext();
@@ -685,6 +695,7 @@
           } catch (_) {}
         }
         this.preloadAll();
+        updateAudioStatusUI();
       }
       preloadAll() {
         if (this.preloadStarted) return;
@@ -768,7 +779,7 @@
           return false;
         }
       }
-      playVoice(key, cooldownMs, forceIgnoreCooldown) {
+      playVoice(key, cooldownMs, forceIgnoreCooldown, delaySec) {
         if (!this.canPlay()) return false;
         const now = Date.now();
         const cd = (typeof cooldownMs === 'number') ? cooldownMs : 2000;
@@ -777,7 +788,22 @@
           if (now - last < cd) return false;
         }
         this.voiceCooldowns[key] = now;
-        return this.playBuffer(key, { isVoice: true, gain: 1.0 });
+        const offset = (typeof delaySec === 'number') ? Math.max(0, delaySec) : 0;
+        return this.playBuffer(key, { isVoice: true, gain: 1.0, delay: offset });
+      }
+      // Schedule SFX immediately + voice directly on the Web Audio clock (no setTimeout drift/block on iOS!)
+      playSequence(sfxKey, voiceKey, delaySec, opts) {
+        if (!this.canPlay()) return;
+        const options = opts || {};
+        const cd = (typeof options.cooldown === 'number') ? options.cooldown : 2000;
+        const force = Boolean(options.force);
+        const sfxClip = AUDIO_CLIP_MAP[sfxKey] ? sfxKey : (KEY_TO_CLIP[sfxKey] || null);
+        if (!sfxClip || !this.playBuffer(sfxClip, { gain: 1.0, delay: 0 })) {
+          playSoundSynthFallback(sfxKey);
+        }
+        if (voiceKey) {
+          this.playVoice(voiceKey, cd, force, (typeof delaySec === 'number') ? delaySec : 0.25);
+        }
       }
       playTone(freq, duration = 0.2, type = 'sine', vol = 0.18, startTimeOffset = 0) {
         if (!this.canPlay()) return;
@@ -1085,8 +1111,28 @@
     const sfx = new SoundFX();
 
     // Unlock shared AudioContext & preload MP3 buffers on first user gesture anywhere on page
+    function updateAudioStatusUI() {
+      const state = sfx.getAudioState();
+      const pill = document.getElementById('btn-audio-unlock-pill');
+      if (pill) {
+        const shouldShow = (appState.quietMode !== 'mute') && (state !== 'running');
+        if (shouldShow) pill.classList.remove('hidden');
+        else pill.classList.add('hidden');
+      }
+      const badge = document.getElementById('audio-ctx-state-label');
+      if (badge) {
+        badge.textContent = 'Audio: ' + state;
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full border ' + (
+          state === 'running'
+            ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+            : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+        );
+      }
+    }
+
     function unlockAudioOnGesture() {
       sfx.unlock();
+      updateAudioStatusUI();
     }
     window.addEventListener('pointerdown', unlockAudioOnGesture, { passive: true, capture: true });
     window.addEventListener('touchstart', unlockAudioOnGesture, { passive: true, capture: true });
@@ -1519,7 +1565,42 @@
       );
     }
 
-    const BUILD_TAG = 'live-sync-v1';
+    const BUILD_TAG = 'live-sync-v2';
+    const isHatching = { rocky: false, riley: false, nellie: false };
+    let lastLocalWriteAt = 0;
+    let confirmUndoHatchChild = null;
+    let prevAmberSnapshot = null;
+
+    function getEggTargetForHatchCount(eggsHatched) {
+      const h = Math.max(0, parseInt(eggsHatched, 10) || 0);
+      const nextEggNum = h + 1;
+      return nextEggNum === 1 ? 3 : (nextEggNum % 4 === 0 ? 8 : 5);
+    }
+
+    function clampCosmeticsToHatches(childId) {
+      const cfg = CHILD_CONFIG[childId];
+      const st = appState.children[childId];
+      if (!cfg || !st) return;
+      const maxUnlocked = Math.max(0, Math.min(cfg.dressUpItems.length, parseInt(st.eggsHatched, 10) || 0));
+      const allowedIds = {};
+      for (let i = 0; i < maxUnlocked; i++) {
+        allowedIds[cfg.dressUpItems[i].id] = true;
+      }
+      const nextUnlocked = [];
+      for (let i = 0; i < cfg.dressUpItems.length; i++) {
+        const it = cfg.dressUpItems[i];
+        if (allowedIds[it.id]) nextUnlocked.push(it.id);
+      }
+      st.unlockedCosmetics = nextUnlocked;
+
+      const eqMap = getEquippedPropMap(childId);
+      const nextEq = {};
+      const keys = Object.keys(eqMap);
+      for (let i = 0; i < keys.length; i++) {
+        if (allowedIds[keys[i]]) nextEq[keys[i]] = eqMap[keys[i]];
+      }
+      saveEquippedPropMap(childId, nextEq);
+    }
     const syncDiag = {
       lastSyncAt: null,
       method: 'init',
@@ -1609,6 +1690,7 @@
       if (soundBtn) {
         soundBtn.textContent = (!sfx.enabled || qm === 'mute') ? '🔇' : (qm === 'quiet' ? '🔉' : '🔊');
       }
+      updateAudioStatusUI();
     }
 
     function renderAmbientParticles(childId) {
@@ -1705,11 +1787,25 @@
     }
 
     function applyRemoteState(data, method) {
+      // Guard: skip stale 20s fallback poll reads right after a local write (e.g., mid-flight hatch save)
+      if (method === 'poll' && lastLocalWriteAt > 0 && (Date.now() - lastLocalWriteAt < 6000)) {
+        return;
+      }
+
       let pendingCheer = null;
       let pendingCel = null;
+      let increasedKids = [];
+      let isTeamworkCel = false;
 
-      // STEP 1: Update appState cleanly
+      // STEP 1: Snapshot previous Amber & update appState cleanly
       try {
+        const hadPrev = Boolean(prevAmberSnapshot);
+        const beforeAmber = prevAmberSnapshot || {
+          rocky: (appState.children.rocky && typeof appState.children.rocky.amberTotal === 'number') ? appState.children.rocky.amberTotal : 0,
+          riley: (appState.children.riley && typeof appState.children.riley.amberTotal === 'number') ? appState.children.riley.amberTotal : 0,
+          nellie: (appState.children.nellie && typeof appState.children.nellie.amberTotal === 'number') ? appState.children.nellie.amberTotal : 0
+        };
+
         const dataChildren = data && data.children ? data.children : {};
         const defaults = createInitialState();
         appState = {
@@ -1730,6 +1826,28 @@
           }
         };
 
+        // Ensure eggTarget is always valid for current hatch count
+        ['rocky', 'riley', 'nellie'].forEach(function(cid) {
+          const cst = appState.children[cid];
+          const expectedTarget = getEggTargetForHatchCount(cst.eggsHatched);
+          if (typeof cst.eggTarget !== 'number' || cst.eggTarget < expectedTarget) {
+            cst.eggTarget = expectedTarget;
+          }
+          if (typeof cst.eggProgress !== 'number' || cst.eggProgress < 0) cst.eggProgress = 0;
+        });
+
+        const nextAmber = {
+          rocky: appState.children.rocky.amberTotal || 0,
+          riley: appState.children.riley.amberTotal || 0,
+          nellie: appState.children.nellie.amberTotal || 0
+        };
+        if (hadPrev) {
+          ['rocky', 'riley', 'nellie'].forEach(function(cid) {
+            if (nextAmber[cid] > beforeAmber[cid]) increasedKids.push(cid);
+          });
+        }
+        prevAmberSnapshot = nextAmber;
+
         // Ignore any stale lastCheer on initial page load
         if (!hasInitializedCheer) {
           hasInitializedCheer = true;
@@ -1747,6 +1865,7 @@
         } else if (cel && cel.id && cel.id !== lastSeenCelebrationId) {
           lastSeenCelebrationId = cel.id;
           pendingCel = cel;
+          isTeamworkCel = Boolean(cel.message && String(cel.message).indexOf('Teamwork Spark') !== -1);
         }
       } catch (stateErr) {
         console.error('applyRemoteState data error:', stateErr);
@@ -1793,8 +1912,12 @@
           console.error('confetti FX error:', confErr);
         }
         try {
-          if (pendingCel.message && String(pendingCel.message).indexOf('Teamwork Spark') !== -1) {
+          if (isTeamworkCel || increasedKids.length === 3) {
             ['rocky', 'riley', 'nellie'].forEach(function(cid) {
+              try { triggerPraiseJuice(cid); } catch (_) {}
+            });
+          } else {
+            increasedKids.forEach(function(cid) {
               try { triggerPraiseJuice(cid); } catch (_) {}
             });
           }
@@ -1802,9 +1925,27 @@
           console.error('praise juice FX error:', juiceErr);
         }
         try {
-          playSound('sparkle');
+          // Remote awards: schedule sfx-amber + voice directly on Web Audio clock (never on Undo, never on initial load!)
+          if (increasedKids.length >= 3 || (isTeamworkCel && increasedKids.length > 0)) {
+            sfx.playSequence('sfx-amber', 'voice-dinocorn', 0.25, { cooldown: 2000 });
+          } else if (increasedKids.length > 0) {
+            sfx.playSequence('sfx-amber', 'voice-' + increasedKids[0] + '-praise', 0.25, { cooldown: 2000 });
+          } else {
+            playSound('sparkle');
+          }
         } catch (audioErr) {
           console.error('audio FX error:', audioErr);
+        }
+      } else if (increasedKids.length > 0) {
+        // Fallback if Amber increased remotely even without a new celebration object
+        try {
+          if (increasedKids.length >= 3) {
+            sfx.playSequence('sfx-amber', 'voice-dinocorn', 0.25, { cooldown: 2000 });
+          } else {
+            sfx.playSequence('sfx-amber', 'voice-' + increasedKids[0] + '-praise', 0.25, { cooldown: 2000 });
+          }
+        } catch (audioErr2) {
+          console.error('remote amber audio error:', audioErr2);
         }
       }
     }
@@ -1920,6 +2061,12 @@
     }
 
     async function saveState() {
+      lastLocalWriteAt = Date.now();
+      prevAmberSnapshot = {
+        rocky: (appState.children.rocky && appState.children.rocky.amberTotal) || 0,
+        riley: (appState.children.riley && appState.children.riley.amberTotal) || 0,
+        nellie: (appState.children.nellie && appState.children.nellie.amberTotal) || 0
+      };
       renderAll();
       if (!db) return true;
       const docRef = doc(db, HOUSEHOLD_COLLECTION, roomCode);
@@ -2168,16 +2315,25 @@
               </div>
 
               <div class="flex flex-col items-center relative" style="z-index: 8;">
-                <div class="${isEggReady ? 'animate-egg-ready cursor-pointer' : 'animate-egg-wobble'}" ${isEggReady ? `data-action="hatch" data-child="${childId}"` : ''}>
-                  ${renderEggSVG(childId, isEggReady ? 3 : Math.floor((st.eggProgress / st.eggTarget) * 2), 'w-24 h-24 sm:w-28 sm:h-28')}
-                </div>
-                ${isEggReady ? `
-                  <button type="button" data-action="hatch" data-child="${childId}" class="btn-chunky mt-2 px-4 py-2 rounded-2xl font-display font-bold text-sm shadow-lg animate-pulse ${cfg.btnBg}">
-                    🎉 HATCH ME!
-                  </button>
-                ` : `
-                  <span class="mt-2 text-xs font-bold text-slate-100 drop-shadow px-2 py-0.5 rounded-full bg-slate-950/60">${st.eggTarget - st.eggProgress} more to hatch!</span>
-                `}
+                ${(() => {
+                  const reqTarget = getEggTargetForHatchCount(st.eggsHatched);
+                  const eggNum = (st.eggsHatched || 0) + 1;
+                  const canHatchNow = (st.eggProgress >= reqTarget) && !isHatching[childId];
+                  return `
+                    <div class="${canHatchNow ? 'animate-egg-ready cursor-pointer' : 'animate-egg-wobble'}" ${canHatchNow ? `data-action="hatch" data-child="${childId}"` : ''}>
+                      ${renderEggSVG(childId, canHatchNow ? 3 : Math.floor((Math.min(st.eggProgress, reqTarget) / Math.max(1, reqTarget)) * 2), 'w-24 h-24 sm:w-28 sm:h-28')}
+                    </div>
+                    ${canHatchNow ? `
+                      <button type="button" data-action="hatch" data-child="${childId}" class="btn-chunky mt-2 px-4 py-2 rounded-2xl font-display font-bold text-sm shadow-lg animate-pulse ${cfg.btnBg}">
+                        🎉 HATCH ME!
+                      </button>
+                    ` : `
+                      <button type="button" disabled class="mt-2 px-3 py-1.5 rounded-2xl bg-slate-950/75 border border-slate-700/80 text-xs font-bold text-slate-300 cursor-not-allowed opacity-85">
+                        🔒 ${Math.min(st.eggProgress, reqTarget)}/${reqTarget} to Egg ${eggNum}
+                      </button>
+                    `}
+                  `;
+                })()}
               </div>
             </div>
 
@@ -2215,6 +2371,10 @@
     function closeModal() {
       editingRewardId = null;
       editingRewardError = '';
+      confirmUndoHatchChild = null;
+      isHatching.rocky = false;
+      isHatching.riley = false;
+      isHatching.nellie = false;
       modalRoot.classList.add('hidden');
       modalRoot.classList.remove('flex');
       modalContent.innerHTML = '';
@@ -2454,7 +2614,9 @@
       const btn = document.getElementById('stomp-egg-btn');
       const box = document.getElementById('mg-stomp-box');
       let lastCrackLvl = 0;
+      let done = false;
       btn.addEventListener('click', () => {
+        if (done) return;
         taps++;
         const crackLvl = Math.ceil((taps / target) * 4);
         if (crackLvl > lastCrackLvl && taps < target) {
@@ -2470,6 +2632,8 @@
         document.getElementById('stomp-count').textContent = `${taps} / ${target}`;
         document.getElementById('stomp-egg-svg').innerHTML = renderEggSVG(childId, crackLvl, 'w-48 h-48');
         if (taps >= target) {
+          done = true;
+          btn.disabled = true;
           playSound('roar');
           launchConfetti(cfg.confetti, 90);
           closeModal();
@@ -2692,8 +2856,7 @@
         el.querySelector('span:last-child').textContent = 'READY! ✓';
         if (locked.rocky && locked.riley && locked.nellie) {
           document.getElementById('launch-box').classList.add('animate-shake');
-          playSound('hatch-fanfare');
-          setTimeout(() => { playSound('voice-dinocorn', { cooldown: 0 }); }, 450);
+          sfx.playSequence('sfx-hatch-fanfare', 'voice-dinocorn', 0.45, { cooldown: 0 });
           launchConfetti(['#10b981', '#2563eb', '#ec4899', '#84cc16', '#38bdf8', '#f9a8d4'], 140);
           setTimeout(() => {
             const nextHybrid = HYBRIDS.find(h => appState.unlockedHybrids.indexOf(h.id) === -1) || HYBRIDS[HYBRIDS.length - 1];
@@ -2943,7 +3106,47 @@
               </div>
             ` : ''}
             <div class="mt-3 pt-3 border-t border-slate-800">
-              <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider mb-1.5">🔊 Test Audio</div>
+              <div class="text-[11px] font-bold text-amber-300 uppercase tracking-wider mb-1.5">🥚 Adjust Child Hatches (Fix Extra Hatches)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                ${['rocky', 'riley', 'nellie'].map(cid => {
+                  const c = CHILD_CONFIG[cid];
+                  const cst = appState.children[cid];
+                  const hCount = Math.max(0, parseInt(cst.eggsHatched, 10) || 0);
+                  return `
+                    <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 flex flex-col gap-1.5">
+                      <div class="flex items-center justify-between">
+                        <span class="font-display font-bold text-xs ${c.accentText}">${c.name}</span>
+                        <span class="text-[10px] font-bold text-slate-300">${hCount} ${hCount === 1 ? 'Hatch' : 'Hatches'}</span>
+                      </div>
+                      <div class="text-[10px] text-slate-400">Amber: <b class="text-slate-200">${cst.amberTotal || 0}</b> · Gems: <b class="text-slate-200">${cst.wishGems || 0}</b></div>
+                      <button type="button" data-undo-hatch="${cid}" ${hCount <= 0 ? 'disabled' : ''} class="btn-chunky py-1.5 px-2 rounded-lg text-[11px] font-bold border ${hCount > 0 ? 'bg-amber-500/20 hover:bg-amber-500/35 border-amber-400/50 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'}">−1 Hatch</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              ${confirmUndoHatchChild && CHILD_CONFIG[confirmUndoHatchChild] ? (() => {
+                const uc = CHILD_CONFIG[confirmUndoHatchChild];
+                const ust = appState.children[confirmUndoHatchChild];
+                const curH = Math.max(0, parseInt(ust.eggsHatched, 10) || 0);
+                const newH = Math.max(0, curH - 1);
+                const newTarget = getEggTargetForHatchCount(newH);
+                return `
+                  <div class="mt-2 p-2.5 rounded-xl bg-amber-950/70 border-2 border-amber-400/80 text-xs flex flex-col gap-2">
+                    <div class="font-bold text-amber-200">Undo 1 hatch for ${uc.name}? (${curH} → ${newH})</div>
+                    <p class="text-[11px] text-slate-200 leading-snug">Re-locks/un-equips Dress-Up item #${curH}, clears stuck egg progress to 0/${newTarget} for Egg ${newH + 1}. Keeps ${uc.name}'s Amber (${ust.amberTotal || 0}), Gems (${ust.wishGems || 0}), siblings, rewards, vouchers &amp; logs intact.</p>
+                    <div class="flex gap-2">
+                      <button type="button" id="btn-confirm-undo-hatch" class="btn-chunky flex-1 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">Yes, −1 Hatch</button>
+                      <button type="button" id="btn-cancel-undo-hatch" class="btn-chunky flex-1 py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs">Cancel</button>
+                    </div>
+                  </div>
+                `;
+              })() : ''}
+            </div>
+            <div class="mt-3 pt-3 border-t border-slate-800">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">🔊 Test Audio</div>
+                <span id="audio-ctx-state-label" class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-slate-800 border-slate-600 text-slate-300">Audio: ${sfx.getAudioState()}</span>
+              </div>
               <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                 <button type="button" data-test-audio="voice-rocky-praise" class="btn-chunky py-2 px-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-[11px] font-bold text-emerald-200">Rocky Voice</button>
                 <button type="button" data-test-audio="voice-riley-praise" class="btn-chunky py-2 px-2 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 border border-blue-500/50 text-[11px] font-bold text-sky-200">Riley Voice</button>
@@ -3152,6 +3355,37 @@
         if (key && key.indexOf('voice-') === 0) playSound(key, { force: true, cooldown: 0 });
         else playSound(key);
       }));
+      modalContent.querySelectorAll('[data-undo-hatch]').forEach(b => b.addEventListener('click', () => {
+        const cid = b.dataset.undoHatch;
+        confirmUndoHatchChild = (confirmUndoHatchChild === cid) ? null : cid;
+        openParentDashboard();
+      }));
+      const cancelUndoHatchBtn = document.getElementById('btn-cancel-undo-hatch');
+      if (cancelUndoHatchBtn) cancelUndoHatchBtn.addEventListener('click', () => {
+        confirmUndoHatchChild = null;
+        openParentDashboard();
+      });
+      const confirmUndoHatchBtn = document.getElementById('btn-confirm-undo-hatch');
+      if (confirmUndoHatchBtn) confirmUndoHatchBtn.addEventListener('click', async () => {
+        const cid = confirmUndoHatchChild;
+        confirmUndoHatchChild = null;
+        if (!cid || !appState.children[cid]) { openParentDashboard(); return; }
+        const st = appState.children[cid];
+        const curH = Math.max(0, parseInt(st.eggsHatched, 10) || 0);
+        if (curH <= 0) { openParentDashboard(); return; }
+        st.eggsHatched = curH - 1;
+        st.eggProgress = 0;
+        st.eggTarget = getEggTargetForHatchCount(st.eggsHatched);
+        clampCosmeticsToHatches(cid);
+        const saved = await saveState();
+        if (saved) {
+          showToast('↺ ' + CHILD_CONFIG[cid].name + ' adjusted to ' + st.eggsHatched + ' ' + (st.eggsHatched === 1 ? 'hatch' : 'hatches') + ' (Gems & Amber kept)');
+        } else {
+          showToast('⚠️ Adjusted locally — check connection to sync.');
+        }
+        openParentDashboard();
+      });
+      updateAudioStatusUI();
       const resetUnlocksBtn = document.getElementById('btn-reset-unlocks');
       if (resetUnlocksBtn) resetUnlocksBtn.addEventListener('click', () => {
         confirmResetUnlocks = !confirmResetUnlocks;
@@ -3240,7 +3474,9 @@
       kidIds.forEach(id => {
         const st = appState.children[id];
         st.amberTotal += amber;
-        st.eggProgress = Math.min(st.eggTarget, st.eggProgress + amber);
+        const reqTarget = getEggTargetForHatchCount(st.eggsHatched);
+        st.eggTarget = reqTarget;
+        st.eggProgress = Math.min(reqTarget, (st.eggProgress || 0) + amber);
         st.wishGems += gems;
         appState.nestDrops += nestPerKid;
         names.push(CHILD_CONFIG[id].name);
@@ -3252,11 +3488,9 @@
       appState.lastCelebration = { id: String(Date.now()), message: msg, colors };
       lastSeenCelebrationId = appState.lastCelebration.id;
       saveState();
-      playSound('amber');
-      if (kidIds.length > 0) {
-        const firstKid = kidIds[0];
-        setTimeout(() => { playSound('voice-' + firstKid + '-praise', { cooldown: 2000 }); }, 250);
-      }
+      const isTeam = (label === 'Teamwork Spark' || kidIds.length >= 3);
+      const voiceKey = isTeam ? 'voice-dinocorn' : (kidIds.length > 0 ? ('voice-' + kidIds[0] + '-praise') : null);
+      sfx.playSequence('sfx-amber', voiceKey, 0.25, { cooldown: 2000 });
       launchConfetti(colors, 80); showToast(msg, colors);
       kidIds.forEach(id => triggerPraiseJuice(id));
       openParentDashboard();
@@ -3264,68 +3498,96 @@
 
     function triggerEggHatch(childId) {
       const cfg = CHILD_CONFIG[childId], st = appState.children[childId];
+      if (!cfg || !st) return;
+      if (isHatching[childId]) return;
+      const requiredTarget = getEggTargetForHatchCount(st.eggsHatched);
+      if ((st.eggProgress || 0) < requiredTarget) {
+        st.eggTarget = requiredTarget;
+        renderAll();
+        return;
+      }
+      isHatching[childId] = true;
+      renderAll();
+
       launchChildMiniGame(childId, () => {
-        st.eggsHatched += 1;
-        st.eggProgress = 0;
-        // Exact Egg Progression: Egg 1 = 3, Egg 2 = 5, Egg 3 = 5, Mega Egg 4 = 8, then 5/5/5/8 cycle
-        const nextEggNum = st.eggsHatched + 1;
-        st.eggTarget = nextEggNum === 1 ? 3 : (nextEggNum % 4 === 0 ? 8 : 5);
+        try {
+          const curTarget = getEggTargetForHatchCount(st.eggsHatched);
+          if ((st.eggProgress || 0) < curTarget) {
+            isHatching[childId] = false;
+            renderAll();
+            return;
+          }
+          // Atomic hatch transition (never touches st.wishGems or st.amberTotal!)
+          st.eggsHatched = Math.max(0, parseInt(st.eggsHatched, 10) || 0) + 1;
+          st.eggProgress = 0;
+          st.eggTarget = getEggTargetForHatchCount(st.eggsHatched);
+          clampCosmeticsToHatches(childId);
 
-        const nextItem = cfg.dressUpItems.find(it => !isPropUnlocked(childId, it.id)) || null;
-        let unlockMsg = '';
-        let previewHtml = '';
-        let actionBtnHtml = '';
+          const unlockedIdx = st.eggsHatched - 1;
+          const nextItem = (unlockedIdx >= 0 && unlockedIdx < cfg.dressUpItems.length) ? cfg.dressUpItems[unlockedIdx] : null;
+          let unlockMsg = '';
+          let previewHtml = '';
+          let actionBtnHtml = '';
 
-        if (nextItem) {
-          ensurePropUnlocked(childId, nextItem.id);
-          unlockMsg = `🎉 ${cfg.name} hatched Egg #${st.eggsHatched} & unlocked ${nextItem.name}!`;
-          previewHtml = `
-            <div class="p-4 rounded-3xl bg-slate-950/80 border-2 ${cfg.border} flex flex-col items-center justify-center gap-2 shadow-xl">
-              <div class="w-32 h-32 flex items-center justify-center">
-                ${renderPropImage(nextItem, 'w-28 h-28 object-contain drop-shadow-xl animate-pet-jump')}
+          if (nextItem) {
+            ensurePropUnlocked(childId, nextItem.id);
+            unlockMsg = `🎉 ${cfg.name} hatched Egg #${st.eggsHatched} & unlocked ${nextItem.name}!`;
+            previewHtml = `
+              <div class="p-4 rounded-3xl bg-slate-950/80 border-2 ${cfg.border} flex flex-col items-center justify-center gap-2 shadow-xl">
+                <div class="w-32 h-32 flex items-center justify-center">
+                  ${renderPropImage(nextItem, 'w-28 h-28 object-contain drop-shadow-xl animate-pet-jump')}
+                </div>
+                ${nextItem.interactive ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold">🔊 Interactive Toy!</span>' : ''}
               </div>
-              ${nextItem.interactive ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold">🔊 Interactive Toy!</span>' : ''}
-            </div>
-            <p class="font-display font-bold text-lg ${cfg.accentText}">You unlocked: ${escapeHtml(nextItem.name)}!</p>
-          `;
-          actionBtnHtml = `
-            <div class="flex flex-wrap items-center justify-center gap-2.5">
-              <button type="button" data-put-it-on="${nextItem.id}" data-child="${childId}" class="btn-chunky px-7 py-3 rounded-2xl font-display font-bold text-base shadow-lg ${cfg.btnBg}">Put It On! ✨</button>
-              <button type="button" data-close-modal class="btn-chunky px-5 py-3 rounded-2xl bg-slate-800 border border-slate-600 font-display font-bold text-sm text-slate-200">Later</button>
-            </div>
-          `;
-        } else {
-          const trophyCount = Math.max(1, st.eggsHatched - 4);
-          unlockMsg = `⭐ ${cfg.name} earned Shiny Trophy Star #${trophyCount}!`;
-          previewHtml = `
-            <div class="p-5 rounded-3xl bg-slate-950/80 border-2 border-amber-400/80 flex flex-col items-center justify-center gap-2 trophy-badge">
-              <div class="text-6xl animate-pet-jump">⭐</div>
-              <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Shiny Trophy #${trophyCount}</div>
-            </div>
-            <p class="font-display font-bold text-lg text-amber-300">${cfg.name} earned a Shiny Trophy Star!</p>
-          `;
-          actionBtnHtml = `<button type="button" data-close-modal class="btn-chunky px-8 py-3 rounded-2xl font-display font-bold text-base shadow-lg ${cfg.btnBg}">Yay! 🎉</button>`;
-        }
+              <p class="font-display font-bold text-lg ${cfg.accentText}">You unlocked: ${escapeHtml(nextItem.name)}!</p>
+            `;
+            actionBtnHtml = `
+              <div class="flex flex-wrap items-center justify-center gap-2.5">
+                <button type="button" data-put-it-on="${nextItem.id}" data-child="${childId}" class="btn-chunky px-7 py-3 rounded-2xl font-display font-bold text-base shadow-lg ${cfg.btnBg}">Put It On! ✨</button>
+                <button type="button" data-close-modal class="btn-chunky px-5 py-3 rounded-2xl bg-slate-800 border border-slate-600 font-display font-bold text-sm text-slate-200">Later</button>
+              </div>
+            `;
+          } else {
+            const trophyCount = Math.max(1, st.eggsHatched - 4);
+            unlockMsg = `⭐ ${cfg.name} earned Shiny Trophy Star #${trophyCount}!`;
+            previewHtml = `
+              <div class="p-5 rounded-3xl bg-slate-950/80 border-2 border-amber-400/80 flex flex-col items-center justify-center gap-2 trophy-badge">
+                <div class="text-6xl animate-pet-jump">⭐</div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Shiny Trophy #${trophyCount}</div>
+              </div>
+              <p class="font-display font-bold text-lg text-amber-300">${cfg.name} earned a Shiny Trophy Star!</p>
+            `;
+            actionBtnHtml = `<button type="button" data-close-modal class="btn-chunky px-8 py-3 rounded-2xl font-display font-bold text-base shadow-lg ${cfg.btnBg}">Yay! 🎉</button>`;
+          }
 
-        appState.lastCelebration = { id: String(Date.now()), message: unlockMsg, colors: cfg.confetti };
-        lastSeenCelebrationId = appState.lastCelebration.id;
-        saveState();
-        playSound('hatch-fanfare');
-        setTimeout(() => { playSound('voice-' + childId + '-hatch', { cooldown: 0 }); }, 450);
-        launchConfetti(cfg.confetti, 110);
-        openModal(`
-          <div class="p-7 flex flex-col items-center text-center gap-4">
-            <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">EGG #${st.eggsHatched} HATCHED!</h3>
-            ${previewHtml}
-            ${actionBtnHtml}
-          </div>
-        `, 'max-w-md');
+          appState.lastCelebration = { id: String(Date.now()), message: unlockMsg, colors: cfg.confetti };
+          lastSeenCelebrationId = appState.lastCelebration.id;
+          saveState();
+          sfx.playSequence('sfx-hatch-fanfare', 'voice-' + childId + '-hatch', 0.45, { cooldown: 0 });
+          launchConfetti(cfg.confetti, 110);
+          openModal(`
+            <div class="p-7 flex flex-col items-center text-center gap-4">
+              <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">EGG #${st.eggsHatched} HATCHED!</h3>
+              ${previewHtml}
+              ${actionBtnHtml}
+            </div>
+          `, 'max-w-md');
+        } finally {
+          isHatching[childId] = false;
+        }
       });
     }
 
     document.getElementById('btn-wakeup').addEventListener('click', () => {
       sfx.unlock(); sfx.wakeUp(); launchConfetti(['#10b981', '#2563eb', '#ec4899'], 60);
       document.getElementById('wakeup-overlay').classList.add('hidden');
+      updateAudioStatusUI();
+    });
+    const audioUnlockPill = document.getElementById('btn-audio-unlock-pill');
+    if (audioUnlockPill) audioUnlockPill.addEventListener('click', () => {
+      sfx.unlock();
+      playSound('pop');
+      updateAudioStatusUI();
     });
     const skyToggleBtn = document.getElementById('btn-sky-toggle');
     if (skyToggleBtn) skyToggleBtn.addEventListener('click', () => {
