@@ -196,11 +196,36 @@
 
     #confetti-canvas {
       position: fixed;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
       width: 100vw;
       height: 100vh;
       pointer-events: none;
       z-index: 9999;
+    }
+
+    .modal-backdrop-fixed {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 60;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .modal-card-capped {
+      margin-top: auto;
+      margin-bottom: auto;
+      max-height: calc(100vh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      max-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
     }
 
     .btn-chunky {
@@ -288,7 +313,10 @@
     /* ===== PART 1: Living Atmosphere, Pet Idle Motion & Sleepy Mode ===== */
     .ambient-layer {
       position: absolute;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
       z-index: 1;
       pointer-events: none;
       overflow: hidden;
@@ -355,7 +383,10 @@
     /* Sky Mode Overlays */
     .sky-overlay {
       position: absolute;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
       z-index: 1;
       pointer-events: none;
       transition: background 0.6s ease, opacity 0.6s ease;
@@ -372,7 +403,9 @@
     body[data-sky="dusk"] .ambient-spark { animation-duration: 6.2s; }
     body[data-sky="dusk"] .ambient-pearl { animation-duration: 10s; }
 
-    body[data-sky="sleepy"] {
+    /* Apply sleepy dimming to header/main only — NEVER filter on body (breaks position:fixed on iOS Safari) */
+    body[data-sky="sleepy"] .app-header,
+    body[data-sky="sleepy"] .app-main {
       filter: brightness(0.84) saturate(0.85);
     }
     body[data-sky="sleepy"] .sky-overlay {
@@ -485,8 +518,8 @@
   <canvas id="confetti-canvas"></canvas>
 
   <!-- Friendly Sound Unlock Splash Overlay (iPad Safari Audio Guardrail) -->
-  <div id="wakeup-overlay" class="safe-modal-overlay fixed inset-0 z-50 flex flex-col items-center justify-center text-center bg-slate-950/95 backdrop-blur-md">
-    <div class="max-w-md w-full rounded-3xl p-8 bg-slate-900 border-2 border-slate-700 shadow-2xl">
+  <div id="wakeup-overlay" class="safe-modal-overlay modal-backdrop-fixed flex flex-col text-center bg-slate-950/95 backdrop-blur-md" style="z-index: 70;">
+    <div class="modal-card-capped max-w-md w-full rounded-3xl p-8 bg-slate-900 border-2 border-slate-700 shadow-2xl mx-auto">
       <div class="flex justify-center gap-3 mb-4 text-5xl">
         <span>🦖</span><span>🦄</span><span>🦕</span>
       </div>
@@ -502,7 +535,7 @@
     </div>
   </div>
 
-  <div id="toast-container" class="safe-toast fixed left-0 right-0 z-50 flex justify-center pointer-events-none"></div>
+  <div id="toast-container" class="safe-toast fixed left-0 right-0 flex justify-center pointer-events-none" style="z-index: 80;"></div>
 
   <header class="app-header w-full flex flex-col gap-2 border-b border-slate-800/60">
     <div class="flex items-center justify-between gap-2">
@@ -574,8 +607,8 @@
 
   <main id="island-lanes" class="app-main flex-1 w-full grid grid-cols-1 lg:grid-cols-3 gap-4"></main>
 
-  <div id="modal-root" class="safe-modal-overlay fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm overflow-y-auto">
-    <div id="modal-content" class="w-full max-w-2xl rounded-3xl bg-slate-900 border-2 border-slate-700 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col"></div>
+  <div id="modal-root" class="safe-modal-overlay modal-backdrop-fixed hidden bg-slate-950/85 backdrop-blur-sm">
+    <div id="modal-content" class="modal-card-capped w-full max-w-2xl rounded-3xl bg-slate-900 border-2 border-slate-700 shadow-2xl flex flex-col"></div>
   </div>
 
   <script type="module">
@@ -1565,11 +1598,13 @@
       );
     }
 
-    const BUILD_TAG = 'live-sync-v2';
+    const BUILD_TAG = 'live-sync-v3';
     const isHatching = { rocky: false, riley: false, nellie: false };
     let lastLocalWriteAt = 0;
-    let confirmUndoHatchChild = null;
+    let confirmAdjustHatch = null; // { childId, delta: -1 | 1 }
     let prevAmberSnapshot = null;
+    let savedScrollY = 0;
+    let modalScrollLocked = false;
 
     function getEggTargetForHatchCount(eggsHatched) {
       const h = Math.max(0, parseInt(eggsHatched, 10) || 0);
@@ -1788,8 +1823,25 @@
 
     function applyRemoteState(data, method) {
       // Guard: skip stale 20s fallback poll reads right after a local write (e.g., mid-flight hatch save)
-      if (method === 'poll' && lastLocalWriteAt > 0 && (Date.now() - lastLocalWriteAt < 6000)) {
+      const sinceLocalWrite = lastLocalWriteAt > 0 ? (Date.now() - lastLocalWriteAt) : 999999;
+      if (method === 'poll' && sinceLocalWrite < 6000) {
         return;
+      }
+      // Also guard against a stale 'live' or 'wake' echo reverting a just-completed hatch within 5s
+      if (sinceLocalWrite < 5000 && data && data.children) {
+        const kids = ['rocky', 'riley', 'nellie'];
+        for (let i = 0; i < kids.length; i++) {
+          const cid = kids[i];
+          const localChild = appState.children[cid];
+          const remoteChild = data.children[cid];
+          if (localChild && remoteChild) {
+            const lh = parseInt(localChild.eggsHatched, 10) || 0;
+            const rh = parseInt(remoteChild.eggsHatched, 10) || 0;
+            if (rh < lh) {
+              return;
+            }
+          }
+        }
       }
 
       let pendingCheer = null;
@@ -2160,7 +2212,7 @@
         <div class="relative ${sizeClass} flex items-center justify-center">
           <img src="${cfg.eggImage}" alt="${cfg.name}'s Egg" class="w-full h-full object-contain select-none pointer-events-none" style="${glow}" />
           ${crackLevel > 0 ? `
-            <svg viewBox="0 0 100 120" class="absolute inset-0 w-full h-full pointer-events-none">
+            <svg viewBox="0 0 100 120" class="absolute top-0 right-0 bottom-0 left-0 w-full h-full pointer-events-none">
               <path d="M50 28 L42 46 L56 58 L44 76 L58 92" fill="none" stroke="#ffffff" stroke-width="${2.2 + crackLevel * 0.5}" stroke-linecap="round" stroke-linejoin="round" opacity="${crackOpacity}" />
               ${crackLevel > 2 ? `<path d="M26 62 L42 56 M74 50 L56 58" fill="none" stroke="#fef08a" stroke-width="3.2" stroke-linecap="round" />` : ''}
             </svg>
@@ -2362,22 +2414,38 @@
     const modalContent = document.getElementById('modal-content');
 
     function openModal(html, maxWidth = 'max-w-2xl') {
-      modalContent.className = `w-full ${maxWidth} rounded-3xl bg-slate-900 border-2 border-slate-700 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col`;
+      if (!modalScrollLocked) {
+        savedScrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        modalScrollLocked = true;
+      }
+      modalContent.className = `modal-card-capped w-full ${maxWidth} rounded-3xl bg-slate-900 border-2 border-slate-700 shadow-2xl flex flex-col`;
       modalContent.innerHTML = html;
       modalRoot.classList.remove('hidden');
       modalRoot.classList.add('flex');
+      modalRoot.scrollTop = 0;
+      modalContent.scrollTop = 0;
     }
 
-    function closeModal() {
+    function closeModal(keepHatchLock) {
       editingRewardId = null;
       editingRewardError = '';
-      confirmUndoHatchChild = null;
-      isHatching.rocky = false;
-      isHatching.riley = false;
-      isHatching.nellie = false;
+      confirmAdjustHatch = null;
+      if (!keepHatchLock) {
+        isHatching.rocky = false;
+        isHatching.riley = false;
+        isHatching.nellie = false;
+      }
       modalRoot.classList.add('hidden');
       modalRoot.classList.remove('flex');
       modalContent.innerHTML = '';
+      if (modalScrollLocked) {
+        document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
+        modalScrollLocked = false;
+        try { window.scrollTo(0, savedScrollY); } catch (_) {}
+      }
     }
 
     function openWardrobeModal(childId) {
@@ -2636,7 +2704,7 @@
           btn.disabled = true;
           playSound('roar');
           launchConfetti(cfg.confetti, 90);
-          closeModal();
+          closeModal(true);
           onComplete();
         }
       });
@@ -2650,7 +2718,7 @@
           <p class="text-sm font-bold ${cfg.accentText}">Rub away the mud with your finger to uncover the prize!</p>
           <div class="relative w-64 h-64 rounded-3xl overflow-hidden border-4 flex items-center justify-center bg-slate-950" style="border-color:${cfg.primary};">
             <div class="select-none pointer-events-none">${renderTokenIcon(childId, 'w-32 h-32')}</div>
-            <canvas id="dig-canvas" width="256" height="256" class="absolute inset-0 w-full h-full touch-none cursor-pointer"></canvas>
+            <canvas id="dig-canvas" width="256" height="256" class="absolute top-0 right-0 bottom-0 left-0 w-full h-full touch-none cursor-pointer"></canvas>
           </div>
           <div id="dig-pct" class="font-display text-lg font-bold text-slate-300">0% Cleared</div>
         </div>
@@ -2685,7 +2753,7 @@
           done = true;
           sfx.roar();
           launchConfetti(cfg.confetti, 90);
-          setTimeout(() => { closeModal(); onComplete(); }, 300);
+          setTimeout(() => { closeModal(true); onComplete(); }, 300);
         }
       }
       canvas.addEventListener('pointerdown', (e) => { isDrawing = true; sfx.crunch(); scratch(e.clientX, e.clientY); });
@@ -2697,6 +2765,7 @@
       const cfg = CHILD_CONFIG[childId];
       const stars = [{ x: 50, y: 200 }, { x: 95, y: 75 }, { x: 140, y: 150 }, { x: 185, y: 75 }, { x: 230, y: 200 }];
       let nextIdx = 0;
+      let done = false;
       openModal(`
         <div class="p-6 flex flex-col items-center text-center gap-4">
           <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">✨ MAGIC STAR TRACE!</h3>
@@ -2726,7 +2795,7 @@
       }
       drawStars();
       function checkHit(clientX, clientY) {
-        if (nextIdx >= stars.length) return;
+        if (done || nextIdx >= stars.length) return;
         const rect = canvas.getBoundingClientRect();
         const x = ((clientX - rect.left) / rect.width) * 280;
         const y = ((clientY - rect.top) / rect.height) * 260;
@@ -2735,10 +2804,11 @@
           sfx.playTone(523 + nextIdx * 110, 0.22, 'sine', 0.2);
           nextIdx++;
           drawStars();
-          if (nextIdx >= stars.length) {
+          if (nextIdx >= stars.length && !done) {
+            done = true;
             sfx.fanfare();
             launchConfetti(cfg.confetti, 90);
-            setTimeout(() => { closeModal(); onComplete(); }, 350);
+            setTimeout(() => { closeModal(true); onComplete(); }, 350);
           }
         }
       }
@@ -2749,6 +2819,7 @@
     function startBubblePop(childId, onComplete) {
       const cfg = CHILD_CONFIG[childId];
       let popped = 0; const target = 8;
+      let done = false;
       openModal(`
         <div class="p-6 flex flex-col items-center text-center gap-3">
           <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">🫧 CLOUD BUBBLE POP!</h3>
@@ -2761,7 +2832,7 @@
       const stage = document.getElementById('bubble-stage');
       let intervalId = null;
       function spawnBubble() {
-        if (!document.getElementById('bubble-stage')) { clearInterval(intervalId); return; }
+        if (done || !document.getElementById('bubble-stage')) { clearInterval(intervalId); return; }
         const b = document.createElement('button');
         const size = 56 + Math.floor(Math.random() * 20);
         b.style.width = `${size}px`; b.style.height = `${size}px`;
@@ -2770,11 +2841,13 @@
         b.className = 'absolute rounded-full bg-pink-400/40 border-2 border-pink-200 flex items-center justify-center text-2xl shadow-lg cursor-pointer';
         b.textContent = '⭐';
         b.addEventListener('pointerdown', () => {
+          if (done) return;
           sfx.pop(); b.remove(); popped++;
           const counter = document.getElementById('bubble-count');
           if (counter) counter.textContent = `${popped} / ${target} Popped`;
-          if (popped >= target) {
-            clearInterval(intervalId); sfx.fanfare(); launchConfetti(cfg.confetti, 90); closeModal(); onComplete();
+          if (popped >= target && !done) {
+            done = true;
+            clearInterval(intervalId); sfx.fanfare(); launchConfetti(cfg.confetti, 90); closeModal(true); onComplete();
           }
         });
         stage.appendChild(b);
@@ -2787,7 +2860,7 @@
     function startCrystalMelody(childId, onComplete) {
       const cfg = CHILD_CONFIG[childId];
       const sequence = [0, 1, 2].sort(() => Math.random() - 0.5);
-      let userStep = 0, locked = true;
+      let userStep = 0, locked = true, done = false;
       openModal(`
         <div class="p-6 flex flex-col items-center text-center gap-4">
           <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">💎 CRYSTAL MELODY!</h3>
@@ -2816,13 +2889,13 @@
       }
       btns.forEach((b, idx) => {
         b.addEventListener('click', () => {
-          if (locked) return;
+          if (locked || done) return;
           flashCrystal(idx);
           if (idx === sequence[userStep]) {
             userStep++;
-            if (userStep >= sequence.length) {
-              locked = true; sfx.fanfare(); launchConfetti(cfg.confetti, 90);
-              setTimeout(() => { closeModal(); onComplete(); }, 400);
+            if (userStep >= sequence.length && !done) {
+              done = true; locked = true; sfx.fanfare(); launchConfetti(cfg.confetti, 90);
+              setTimeout(() => { closeModal(true); onComplete(); }, 400);
             }
           } else {
             const status = document.getElementById('melody-status');
@@ -3106,37 +3179,52 @@
               </div>
             ` : ''}
             <div class="mt-3 pt-3 border-t border-slate-800">
-              <div class="text-[11px] font-bold text-amber-300 uppercase tracking-wider mb-1.5">🥚 Adjust Child Hatches (Fix Extra Hatches)</div>
+              <div class="text-[11px] font-bold text-amber-300 uppercase tracking-wider mb-1.5">🥚 Adjust Child Hatches (Repair / Sync)</div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 ${['rocky', 'riley', 'nellie'].map(cid => {
                   const c = CHILD_CONFIG[cid];
                   const cst = appState.children[cid];
                   const hCount = Math.max(0, parseInt(cst.eggsHatched, 10) || 0);
+                  const reqTarget = getEggTargetForHatchCount(hCount);
+                  const eProg = Math.max(0, parseInt(cst.eggProgress, 10) || 0);
+                  const itemsUnlocked = getUnlockedPropCount(cid);
                   return `
                     <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 flex flex-col gap-1.5">
                       <div class="flex items-center justify-between">
                         <span class="font-display font-bold text-xs ${c.accentText}">${c.name}</span>
-                        <span class="text-[10px] font-bold text-slate-300">${hCount} ${hCount === 1 ? 'Hatch' : 'Hatches'}</span>
+                        <span class="text-[10px] font-bold text-slate-200">${hCount} ${hCount === 1 ? 'Hatch' : 'Hatches'}</span>
                       </div>
-                      <div class="text-[10px] text-slate-400">Amber: <b class="text-slate-200">${cst.amberTotal || 0}</b> · Gems: <b class="text-slate-200">${cst.wishGems || 0}</b></div>
-                      <button type="button" data-undo-hatch="${cid}" ${hCount <= 0 ? 'disabled' : ''} class="btn-chunky py-1.5 px-2 rounded-lg text-[11px] font-bold border ${hCount > 0 ? 'bg-amber-500/20 hover:bg-amber-500/35 border-amber-400/50 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'}">−1 Hatch</button>
+                      <div class="text-[10px] text-slate-400 leading-snug">
+                        Egg: <b class="text-slate-200">${eProg}/${reqTarget}</b> · Items: <b class="text-slate-200">${itemsUnlocked}/4</b><br/>
+                        Amber: <b class="text-slate-200">${cst.amberTotal || 0}</b> · Gems: <b class="text-slate-200">${cst.wishGems || 0}</b>
+                      </div>
+                      <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                        <button type="button" data-adjust-hatch="${cid}" data-delta="-1" ${hCount <= 0 ? 'disabled' : ''} class="btn-chunky py-1.5 px-1.5 rounded-lg text-[11px] font-bold border ${hCount > 0 ? 'bg-amber-500/20 hover:bg-amber-500/35 border-amber-400/50 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'}">−1 Hatch</button>
+                        <button type="button" data-adjust-hatch="${cid}" data-delta="1" class="btn-chunky py-1.5 px-1.5 rounded-lg text-[11px] font-bold border bg-emerald-500/20 hover:bg-emerald-500/35 border-emerald-400/50 text-emerald-200">+1 Sync</button>
+                      </div>
                     </div>
                   `;
                 }).join('')}
               </div>
-              ${confirmUndoHatchChild && CHILD_CONFIG[confirmUndoHatchChild] ? (() => {
-                const uc = CHILD_CONFIG[confirmUndoHatchChild];
-                const ust = appState.children[confirmUndoHatchChild];
+              ${confirmAdjustHatch && CHILD_CONFIG[confirmAdjustHatch.childId] ? (() => {
+                const uc = CHILD_CONFIG[confirmAdjustHatch.childId];
+                const ust = appState.children[confirmAdjustHatch.childId];
+                const delta = confirmAdjustHatch.delta === 1 ? 1 : -1;
                 const curH = Math.max(0, parseInt(ust.eggsHatched, 10) || 0);
-                const newH = Math.max(0, curH - 1);
+                const newH = Math.max(0, curH + delta);
+                const curItems = Math.min(4, curH);
+                const newItems = Math.min(4, newH);
                 const newTarget = getEggTargetForHatchCount(newH);
+                const headline = delta < 0
+                  ? ('Drop ' + uc.name + ' from ' + curH + ' ' + (curH === 1 ? 'hatch' : 'hatches') + ' (' + curItems + ' ' + (curItems === 1 ? 'item' : 'items') + ') to ' + newH + ' ' + (newH === 1 ? 'hatch' : 'hatches') + ' (' + (newItems === 0 ? 'locks all items' : (newItems === 1 ? 'keeps 1st item' : ('keeps 1st–' + newItems + ' items'))) + ')?')
+                  : ('Sync ' + uc.name + ' from ' + curH + ' ' + (curH === 1 ? 'hatch' : 'hatches') + ' to ' + newH + ' ' + (newH === 1 ? 'hatch' : 'hatches') + ' (Egg #' + (newH + 1) + ' at 0/' + newTarget + ', keeps ' + newItems + '/4 ' + (newItems === 1 ? 'item' : 'items') + ')?');
                 return `
-                  <div class="mt-2 p-2.5 rounded-xl bg-amber-950/70 border-2 border-amber-400/80 text-xs flex flex-col gap-2">
-                    <div class="font-bold text-amber-200">Undo 1 hatch for ${uc.name}? (${curH} → ${newH})</div>
-                    <p class="text-[11px] text-slate-200 leading-snug">Re-locks/un-equips Dress-Up item #${curH}, clears stuck egg progress to 0/${newTarget} for Egg ${newH + 1}. Keeps ${uc.name}'s Amber (${ust.amberTotal || 0}), Gems (${ust.wishGems || 0}), siblings, rewards, vouchers &amp; logs intact.</p>
+                  <div id="adjust-hatch-confirm-box" class="mt-2 p-2.5 rounded-xl ${delta < 0 ? 'bg-amber-950/70 border-amber-400/80' : 'bg-emerald-950/70 border-emerald-400/80'} border-2 text-xs flex flex-col gap-2">
+                    <div class="font-bold ${delta < 0 ? 'text-amber-200' : 'text-emerald-200'}">${escapeHtml(headline)}</div>
+                    <p class="text-[11px] text-slate-200 leading-snug">Keeps ${uc.name}'s Amber (${ust.amberTotal || 0}), Gems (${ust.wishGems || 0}), siblings, rewards, vouchers &amp; Award Log untouched.</p>
                     <div class="flex gap-2">
-                      <button type="button" id="btn-confirm-undo-hatch" class="btn-chunky flex-1 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">Yes, −1 Hatch</button>
-                      <button type="button" id="btn-cancel-undo-hatch" class="btn-chunky flex-1 py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs">Cancel</button>
+                      <button type="button" id="btn-confirm-adjust-hatch" class="btn-chunky flex-1 py-1.5 px-3 rounded-lg ${delta < 0 ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'} font-extrabold text-xs">${delta < 0 ? 'Yes, −1 Hatch' : 'Yes, +1 Hatch (Sync)'}</button>
+                      <button type="button" id="btn-cancel-adjust-hatch" class="btn-chunky flex-1 py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs">Cancel</button>
                     </div>
                   </div>
                 `;
@@ -3224,6 +3312,10 @@
         editingRewardId = b.dataset.editReward;
         editingRewardError = '';
         openParentDashboard();
+        const formEl = document.getElementById('edit-reward-form');
+        if (formEl && typeof formEl.scrollIntoView === 'function') {
+          try { formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+        }
         const inputEl = document.getElementById('edit-reward-title');
         if (inputEl) { inputEl.focus(); inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length); }
       }));
@@ -3355,31 +3447,43 @@
         if (key && key.indexOf('voice-') === 0) playSound(key, { force: true, cooldown: 0 });
         else playSound(key);
       }));
-      modalContent.querySelectorAll('[data-undo-hatch]').forEach(b => b.addEventListener('click', () => {
-        const cid = b.dataset.undoHatch;
-        confirmUndoHatchChild = (confirmUndoHatchChild === cid) ? null : cid;
+      modalContent.querySelectorAll('[data-adjust-hatch]').forEach(b => b.addEventListener('click', () => {
+        const cid = b.dataset.adjustHatch;
+        const delta = parseInt(b.dataset.delta, 10) === 1 ? 1 : -1;
+        if (confirmAdjustHatch && confirmAdjustHatch.childId === cid && confirmAdjustHatch.delta === delta) {
+          confirmAdjustHatch = null;
+        } else {
+          confirmAdjustHatch = { childId: cid, delta: delta };
+        }
         openParentDashboard();
+        const box = document.getElementById('adjust-hatch-confirm-box');
+        if (box && typeof box.scrollIntoView === 'function') {
+          try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+        }
       }));
-      const cancelUndoHatchBtn = document.getElementById('btn-cancel-undo-hatch');
-      if (cancelUndoHatchBtn) cancelUndoHatchBtn.addEventListener('click', () => {
-        confirmUndoHatchChild = null;
+      const cancelAdjustHatchBtn = document.getElementById('btn-cancel-adjust-hatch');
+      if (cancelAdjustHatchBtn) cancelAdjustHatchBtn.addEventListener('click', () => {
+        confirmAdjustHatch = null;
         openParentDashboard();
       });
-      const confirmUndoHatchBtn = document.getElementById('btn-confirm-undo-hatch');
-      if (confirmUndoHatchBtn) confirmUndoHatchBtn.addEventListener('click', async () => {
-        const cid = confirmUndoHatchChild;
-        confirmUndoHatchChild = null;
-        if (!cid || !appState.children[cid]) { openParentDashboard(); return; }
+      const confirmAdjustHatchBtn = document.getElementById('btn-confirm-adjust-hatch');
+      if (confirmAdjustHatchBtn) confirmAdjustHatchBtn.addEventListener('click', async () => {
+        const req = confirmAdjustHatch;
+        confirmAdjustHatch = null;
+        if (!req || !appState.children[req.childId]) { openParentDashboard(); return; }
+        const cid = req.childId;
+        const delta = req.delta === 1 ? 1 : -1;
         const st = appState.children[cid];
         const curH = Math.max(0, parseInt(st.eggsHatched, 10) || 0);
-        if (curH <= 0) { openParentDashboard(); return; }
-        st.eggsHatched = curH - 1;
+        const nextH = Math.max(0, curH + delta);
+        if (nextH === curH) { openParentDashboard(); return; }
+        st.eggsHatched = nextH;
         st.eggProgress = 0;
         st.eggTarget = getEggTargetForHatchCount(st.eggsHatched);
         clampCosmeticsToHatches(cid);
         const saved = await saveState();
         if (saved) {
-          showToast('↺ ' + CHILD_CONFIG[cid].name + ' adjusted to ' + st.eggsHatched + ' ' + (st.eggsHatched === 1 ? 'hatch' : 'hatches') + ' (Gems & Amber kept)');
+          showToast((delta > 0 ? '✅ ' : '↺ ') + CHILD_CONFIG[cid].name + ' synced to ' + st.eggsHatched + ' ' + (st.eggsHatched === 1 ? 'hatch' : 'hatches') + ' (Gems & Amber kept)');
         } else {
           showToast('⚠️ Adjusted locally — check connection to sync.');
         }
@@ -3390,6 +3494,10 @@
       if (resetUnlocksBtn) resetUnlocksBtn.addEventListener('click', () => {
         confirmResetUnlocks = !confirmResetUnlocks;
         openParentDashboard();
+        const confirmBtn = document.getElementById('btn-confirm-day1-reset');
+        if (confirmBtn && typeof confirmBtn.scrollIntoView === 'function') {
+          try { confirmBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+        }
       });
       const cancelDay1Btn = document.getElementById('btn-cancel-day1-reset');
       if (cancelDay1Btn) cancelDay1Btn.addEventListener('click', () => {
@@ -3776,8 +3884,9 @@
         const childId = putOnBtn.dataset.child;
         const itemId = putOnBtn.dataset.putItOn;
         const item = getDressUpItem(childId, itemId);
-        if (item) {
-          ensurePropUnlocked(childId, itemId);
+        const st = appState.children[childId];
+        const hatchedCount = st ? (parseInt(st.eggsHatched, 10) || 0) : 0;
+        if (item && st && hatchedCount >= item.eggNum && isPropUnlocked(childId, itemId)) {
           const eqMap = getEquippedPropMap(childId);
           eqMap[itemId] = getDefaultPropState(item);
           saveEquippedPropMap(childId, eqMap);
