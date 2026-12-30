@@ -580,7 +580,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ============================================================
     // FIREBASE CONFIGURATION (Spark Plan — dinocorn-island)
@@ -1519,21 +1519,62 @@
       );
     }
 
+    const BUILD_TAG = 'live-sync-v1';
+    const syncDiag = {
+      lastSyncAt: null,
+      method: 'init',
+      listener: 'connecting',
+      lastError: '',
+      reconnectAttempt: 0,
+      pollInFlight: false
+    };
+    let reconnectTimerId = null;
+    let pollIntervalId = null;
+    let hasInitializedCelebration = false;
+
+    function updateSyncDiagDom() {
+      const box = document.getElementById('sync-diag-readout');
+      if (!box) return;
+      const t = syncDiag.lastSyncAt
+        ? new Date(syncDiag.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        : 'Never';
+      const errHtml = syncDiag.lastError
+        ? ('<div class="text-[10px] text-rose-300 break-words mt-0.5">Error: ' + escapeHtml(syncDiag.lastError) + '</div>')
+        : '';
+      box.innerHTML =
+        '<div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-200">'
+        + '<span>Last: ' + escapeHtml(t) + ' · Method: <span class="text-sky-300">' + escapeHtml(syncDiag.method) + '</span></span>'
+        + '<span>Listener: <span class="' + (syncDiag.listener === 'live' ? 'text-emerald-300' : (syncDiag.listener === 'error' ? 'text-rose-300' : 'text-amber-300')) + '">' + escapeHtml(syncDiag.listener) + '</span></span>'
+        + '</div>'
+        + errHtml;
+    }
+
     async function initFirebase() {
       try {
         if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith('REPLACE_')) {
+          syncDiag.listener = 'local';
           setSyncStatus('local', 'Local Mode (Configure Firebase)');
           renderAll();
           return;
         }
         const app = initializeApp(FIREBASE_CONFIG);
         auth = getAuth(app);
-        db = getFirestore(app);
+        // Enable long-polling for iPad Safari WebChannel stability
+        try {
+          db = initializeFirestore(app, { experimentalForceLongPolling: true });
+        } catch (initErr) {
+          db = getFirestore(app);
+        }
         try { await signInAnonymously(auth); } catch (_) {}
         subscribeToRoom(roomCode);
+        startSyncWatchers();
       } catch (err) {
         console.error('Firebase init fallback:', err);
+        syncDiag.listener = 'error';
+        syncDiag.method = 'error';
+        syncDiag.lastError = (err && err.message) ? String(err.message) : 'Firebase init failed';
         setSyncStatus('local', 'Offline Mode');
+        updateSyncDiagDom();
         renderAll();
       }
     }
@@ -1663,64 +1704,218 @@
       }
     }
 
+    function applyRemoteState(data, method) {
+      let pendingCheer = null;
+      let pendingCel = null;
+
+      // STEP 1: Update appState cleanly
+      try {
+        const dataChildren = data && data.children ? data.children : {};
+        const defaults = createInitialState();
+        appState = {
+          ...defaults,
+          ...data,
+          skyMode: (data.skyMode === 'dusk' || data.skyMode === 'sleepy') ? data.skyMode : 'day',
+          quietMode: (data.quietMode === 'quiet' || data.quietMode === 'mute') ? data.quietMode : 'normal',
+          autoSleepy: {
+            enabled: Boolean(data.autoSleepy && data.autoSleepy.enabled),
+            sleepHour: (data.autoSleepy && typeof data.autoSleepy.sleepHour === 'number') ? data.autoSleepy.sleepHour : 19,
+            wakeHour: (data.autoSleepy && typeof data.autoSleepy.wakeHour === 'number') ? data.autoSleepy.wakeHour : 7
+          },
+          lastCheer: data.lastCheer || null,
+          children: {
+            rocky: { ...defaults.children.rocky, ...(dataChildren.rocky || {}) },
+            riley: { ...defaults.children.riley, ...(dataChildren.riley || {}) },
+            nellie: { ...defaults.children.nellie, ...(dataChildren.nellie || {}) }
+          }
+        };
+
+        // Ignore any stale lastCheer on initial page load
+        if (!hasInitializedCheer) {
+          hasInitializedCheer = true;
+          lastSeenCheerId = (appState.lastCheer && appState.lastCheer.id) ? appState.lastCheer.id : null;
+        } else if (appState.lastCheer && appState.lastCheer.id && appState.lastCheer.id !== lastSeenCheerId) {
+          lastSeenCheerId = appState.lastCheer.id;
+          pendingCheer = appState.lastCheer;
+        }
+
+        // Ignore any stale celebration on initial page load; only fire on strictly newer IDs
+        const cel = appState.lastCelebration;
+        if (!hasInitializedCelebration) {
+          hasInitializedCelebration = true;
+          lastSeenCelebrationId = (cel && cel.id) ? cel.id : null;
+        } else if (cel && cel.id && cel.id !== lastSeenCelebrationId) {
+          lastSeenCelebrationId = cel.id;
+          pendingCel = cel;
+        }
+      } catch (stateErr) {
+        console.error('applyRemoteState data error:', stateErr);
+      }
+
+      // STEP 2: Update sync diagnostics & render DOM FIRST (never blocked by FX/audio!)
+      syncDiag.lastSyncAt = Date.now();
+      syncDiag.method = method || 'live';
+      if (method === 'live') {
+        syncDiag.listener = 'live';
+        syncDiag.lastError = '';
+        syncDiag.reconnectAttempt = 0;
+      }
+      try {
+        setSyncStatus('live', 'Live Sync Active');
+      } catch (_) {}
+      try {
+        renderAll();
+      } catch (renderErr) {
+        console.error('renderAll error:', renderErr);
+      }
+      try {
+        updateSyncDiagDom();
+      } catch (_) {}
+
+      // STEP 3: Run secondary FX/audio AFTER DOM update inside isolated try/catch blocks
+      if (pendingCheer && CHILD_CONFIG[pendingCheer.to] && CHILD_CONFIG[pendingCheer.from]) {
+        try {
+          triggerCheerBurst(pendingCheer.to, pendingCheer.from, true);
+        } catch (cheerErr) {
+          console.error('cheer FX error:', cheerErr);
+        }
+      }
+
+      if (pendingCel) {
+        try {
+          showToast(pendingCel.message, pendingCel.colors);
+        } catch (toastErr) {
+          console.error('toast FX error:', toastErr);
+        }
+        try {
+          launchConfetti(pendingCel.colors, 70);
+        } catch (confErr) {
+          console.error('confetti FX error:', confErr);
+        }
+        try {
+          if (pendingCel.message && String(pendingCel.message).indexOf('Teamwork Spark') !== -1) {
+            ['rocky', 'riley', 'nellie'].forEach(function(cid) {
+              try { triggerPraiseJuice(cid); } catch (_) {}
+            });
+          }
+        } catch (juiceErr) {
+          console.error('praise juice FX error:', juiceErr);
+        }
+        try {
+          playSound('sparkle');
+        } catch (audioErr) {
+          console.error('audio FX error:', audioErr);
+        }
+      }
+    }
+
+    function scheduleReconnect() {
+      if (reconnectTimerId) return;
+      const delays = [3000, 8000, 15000];
+      const idx = Math.min(syncDiag.reconnectAttempt, delays.length - 1);
+      const waitMs = delays[idx];
+      syncDiag.reconnectAttempt = syncDiag.reconnectAttempt + 1;
+      reconnectTimerId = setTimeout(function() {
+        reconnectTimerId = null;
+        if (db) subscribeToRoom(roomCode);
+      }, waitMs);
+    }
+
+    async function refreshFromServer(method) {
+      if (!db || syncDiag.pollInFlight) return;
+      syncDiag.pollInFlight = true;
+      try {
+        const docRef = doc(db, HOUSEHOLD_COLLECTION, roomCode);
+        const snap = await getDoc(docRef);
+        if (snap && snap.exists()) {
+          applyRemoteState(snap.data(), method || 'poll');
+        } else {
+          syncDiag.lastSyncAt = Date.now();
+          syncDiag.method = method || 'poll';
+          updateSyncDiagDom();
+        }
+      } catch (err) {
+        console.error('refreshFromServer error:', err);
+        syncDiag.method = 'error';
+        syncDiag.lastError = (err && err.message) ? String(err.message) : 'Refresh failed';
+        updateSyncDiagDom();
+      } finally {
+        syncDiag.pollInFlight = false;
+      }
+    }
+
+    let syncWatchersStarted = false;
+    function startSyncWatchers() {
+      if (syncWatchersStarted) return;
+      syncWatchersStarted = true;
+
+      function onWake() {
+        if (document.visibilityState === 'hidden') return;
+        refreshFromServer('wake');
+        if (!unsubscribeSnapshot && db) {
+          subscribeToRoom(roomCode);
+        } else if (syncDiag.listener === 'error' && db) {
+          subscribeToRoom(roomCode);
+        }
+      }
+
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') onWake();
+      });
+      window.addEventListener('pageshow', onWake);
+      window.addEventListener('focus', onWake);
+      window.addEventListener('online', onWake);
+
+      // Lightweight visible-only fallback poll (~20s) to protect against silently dropped Safari streams
+      if (pollIntervalId) clearInterval(pollIntervalId);
+      pollIntervalId = setInterval(function() {
+        if (document.visibilityState !== 'visible') return;
+        if (!db) return;
+        refreshFromServer('poll');
+      }, 20000);
+    }
+
     function subscribeToRoom(code) {
       if (!db) return;
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      if (reconnectTimerId) {
+        clearTimeout(reconnectTimerId);
+        reconnectTimerId = null;
+      }
+      if (unsubscribeSnapshot) {
+        try { unsubscribeSnapshot(); } catch (_) {}
+        unsubscribeSnapshot = null;
+      }
       roomCode = code.trim() || 'DINOCORN-HOME';
+      syncDiag.listener = 'connecting';
       setSyncStatus('connecting', `Syncing ${roomCode}...`);
+      updateSyncDiagDom();
 
       const docRef = doc(db, HOUSEHOLD_COLLECTION, roomCode);
       unsubscribeSnapshot = onSnapshot(docRef, (snap) => {
         if (snap.exists()) {
-          const data = snap.data();
-          const dataChildren = data && data.children ? data.children : {};
-          const defaults = createInitialState();
-          appState = {
-            ...defaults,
-            ...data,
-            skyMode: (data.skyMode === 'dusk' || data.skyMode === 'sleepy') ? data.skyMode : 'day',
-            quietMode: (data.quietMode === 'quiet' || data.quietMode === 'mute') ? data.quietMode : 'normal',
-            autoSleepy: {
-              enabled: Boolean(data.autoSleepy && data.autoSleepy.enabled),
-              sleepHour: (data.autoSleepy && typeof data.autoSleepy.sleepHour === 'number') ? data.autoSleepy.sleepHour : 19,
-              wakeHour: (data.autoSleepy && typeof data.autoSleepy.wakeHour === 'number') ? data.autoSleepy.wakeHour : 7
-            },
-            lastCheer: data.lastCheer || null,
-            children: {
-              rocky: { ...defaults.children.rocky, ...(dataChildren.rocky || {}) },
-              riley: { ...defaults.children.riley, ...(dataChildren.riley || {}) },
-              nellie: { ...defaults.children.nellie, ...(dataChildren.nellie || {}) }
-            }
-          };
-
-          // Ignore any stale lastCheer on initial page load
-          if (!hasInitializedCheer) {
-            hasInitializedCheer = true;
-            lastSeenCheerId = (appState.lastCheer && appState.lastCheer.id) ? appState.lastCheer.id : null;
-          } else if (appState.lastCheer && appState.lastCheer.id && appState.lastCheer.id !== lastSeenCheerId) {
-            lastSeenCheerId = appState.lastCheer.id;
-            const c = appState.lastCheer;
-            if (CHILD_CONFIG[c.to] && CHILD_CONFIG[c.from]) {
-              triggerCheerBurst(c.to, c.from, true);
-            }
-          }
-
-          if (appState.lastCelebration && appState.lastCelebration.id !== lastSeenCelebrationId) {
-            lastSeenCelebrationId = appState.lastCelebration.id;
-            showToast(appState.lastCelebration.message, appState.lastCelebration.colors);
-            launchConfetti(appState.lastCelebration.colors, 70);
-            playSound('sparkle');
-          }
+          applyRemoteState(snap.data(), 'live');
         } else {
           hasInitializedCheer = true;
+          hasInitializedCelebration = true;
+          syncDiag.listener = 'live';
+          syncDiag.method = 'live';
+          syncDiag.lastSyncAt = Date.now();
           saveState();
+          setSyncStatus('live', 'Live Sync Active');
+          updateSyncDiagDom();
         }
-        setSyncStatus('live', 'Live Sync Active');
-        renderAll();
       }, (error) => {
         console.error('Firestore snapshot error:', error);
-        setSyncStatus('local', 'Local Mode');
-        renderAll();
+        syncDiag.listener = 'error';
+        syncDiag.method = 'error';
+        syncDiag.lastError = (error && error.message) ? String(error.message) : 'Snapshot listener error';
+        setSyncStatus('local', 'Reconnecting...');
+        updateSyncDiagDom();
+        if (unsubscribeSnapshot) {
+          try { unsubscribeSnapshot(); } catch (_) {}
+          unsubscribeSnapshot = null;
+        }
+        scheduleReconnect();
       });
     }
 
@@ -2714,6 +2909,16 @@
               </div>
             </div>
           </div>
+          <div class="p-3 rounded-2xl bg-slate-950/70 border border-sky-500/30 mb-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">📡 Sync Status</span>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">Build: ${BUILD_TAG}</span>
+                <button id="btn-sync-now" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold">Sync Now</button>
+              </div>
+            </div>
+            <div id="sync-diag-readout"></div>
+          </div>
           <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-pink-500/30 mb-4">
             <div class="text-xs font-bold text-pink-300 uppercase tracking-wider mb-2">🧪 Test Lab — Preview Mini-Games &amp; Unlocks</div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2.5">
@@ -2872,6 +3077,22 @@
       }));
       const joinRoomBtn = document.getElementById('btn-join-room');
       if (joinRoomBtn) joinRoomBtn.addEventListener('click', () => { subscribeToRoom(document.getElementById('input-room-code').value); showToast(`🔗 Synced to room: ${roomCode}`); closeModal(); });
+      const syncNowBtn = document.getElementById('btn-sync-now');
+      if (syncNowBtn) {
+        updateSyncDiagDom();
+        syncNowBtn.addEventListener('click', async () => {
+          syncNowBtn.disabled = true;
+          syncNowBtn.textContent = 'Syncing...';
+          await refreshFromServer('wake');
+          if (!unsubscribeSnapshot || syncDiag.listener === 'error') {
+            subscribeToRoom(roomCode);
+          }
+          syncNowBtn.disabled = false;
+          syncNowBtn.textContent = 'Sync Now';
+          updateSyncDiagDom();
+          showToast('📡 Sync check complete!');
+        });
+      }
       const savePinBtn = document.getElementById('btn-save-pin');
       if (savePinBtn) savePinBtn.addEventListener('click', () => { const val = document.getElementById('input-new-pin').value.replace(/\D/g, ''); if (val.length === 4) { appState.parentPin = val; saveState(); showToast('🔒 Parent PIN updated!'); } });
       modalContent.querySelectorAll('[data-test-hatch]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.testHatch; appState.children[id].eggProgress = appState.children[id].eggTarget; saveState(); closeModal(); triggerEggHatch(id); }));
