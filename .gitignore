@@ -1,0 +1,14 @@
+# Dependencies and local caches
+node_modules/
+.firebase/
+.env
+.env.*
+
+# Never commit service account keys or credentials
+*-firebase-adminsdk-*.json
+firebase-key.json
+service-account*.json
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db

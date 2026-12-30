@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Dinocorn Island — Family Praise & Rewards</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dinocorn" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-display: 'Fredoka', system-ui, sans-serif;
+      --font-body: 'Nunito', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    body {
+      font-family: var(--font-body);
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    h1, h2, h3, h4, .font-display {
+      font-family: var(--font-display);
+    }
+
+    .dinocorn-gradient {
+      background: linear-gradient(120deg, #10b981 0%, #2563eb 50%, #ec4899 100%);
+      background-size: 200% 200%;
+      animation: gradientSwirl 6s ease infinite;
+    }
+
+    @keyframes gradientSwirl {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    @keyframes eggWobble {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-6deg) scale(1.03); }
+      40% { transform: rotate(6deg) scale(1.03); }
+      60% { transform: rotate(-4deg) scale(1.02); }
+      80% { transform: rotate(4deg) scale(1.02); }
+    }
+
+    .animate-egg-wobble {
+      animation: eggWobble 2.2s ease-in-out infinite;
+    }
+
+    @keyframes eggReady {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-10px) scale(1.08); }
+    }
+
+    .animate-egg-ready {
+      animation: eggReady 0.9s ease-in-out infinite;
+    }
+
+    @keyframes petJump {
+      0% { transform: scale(1) translateY(0); }
+      30% { transform: scale(1.15, 0.9) translateY(4px); }
+      60% { transform: scale(0.95, 1.12) translateY(-16px); }
+      85% { transform: scale(1.04, 0.97) translateY(0); }
+      100% { transform: scale(1) translateY(0); }
+    }
+
+    .animate-pet-jump {
+      animation: petJump 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-8px, 4px) rotate(-1.5deg); }
+      40% { transform: translate(8px, -4px) rotate(1.5deg); }
+      60% { transform: translate(-6px, -3px) rotate(-1deg); }
+      80% { transform: translate(6px, 3px) rotate(1deg); }
+    }
+
+    .animate-shake {
+      animation: screenShake 0.22s ease-in-out;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) translateX(0); opacity: 0.95; }
+      50% { transform: translateY(-160px) translateX(14px); opacity: 1; }
+      100% { transform: translateY(-340px) translateX(-10px); opacity: 0.9; }
+    }
+
+    @keyframes toastIn {
+      0% { transform: translateY(-120%); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    .animate-toast {
+      animation: toastIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    .btn-chunky {
+      min-height: 48px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-chunky:active {
+      transform: scale(0.95) translateY(2px);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-50 flex flex-col">
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Friendly Sound Unlock Splash Overlay (iPad Safari Audio Guardrail) -->
+  <div id="wakeup-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-slate-950/95 backdrop-blur-md">
+    <div class="max-w-md w-full rounded-3xl p-8 bg-slate-900 border-2 border-slate-700 shadow-2xl">
+      <div class="flex justify-center gap-3 mb-4 text-5xl">
+        <span>🦖</span><span>🦄</span><span>🦕</span>
+      </div>
+      <h1 class="text-4xl font-bold font-display mb-2 bg-clip-text text-transparent dinocorn-gradient">
+        Dinocorn Island
+      </h1>
+      <p class="text-slate-300 text-base mb-6">
+        Tap below to wake up Rocky, Riley &amp; Nellie's island with roars, sparkles, and chimes!
+      </p>
+      <button id="btn-wakeup" class="btn-chunky w-full py-4 px-6 rounded-2xl font-display text-xl font-bold text-white dinocorn-gradient shadow-lg shadow-pink-500/20">
+        ✨ Wake Up Dinocorn Island! ✨
+      </button>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed top-3 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none"></div>
+
+  <header class="w-full px-3 sm:px-6 pt-3 pb-2 flex flex-col gap-2">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl dinocorn-gradient flex items-center justify-center text-xl shadow-md">
+          🦕
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold font-display leading-tight tracking-wide text-white">
+            Dinocorn Island
+          </h1>
+          <div class="flex items-center gap-1.5 text-xs text-slate-400">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+            <span id="sync-label">Connecting...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-sticker-book" class="btn-chunky px-3 sm:px-4 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-bold flex items-center gap-1.5 shadow">
+          <span>📖</span>
+          <span class="hidden sm:inline">Dinocorns</span>
+          <span id="hybrid-count-badge" class="px-1.5 py-0.5 text-xs rounded-full bg-pink-500/20 text-pink-300 font-bold">0/6</span>
+        </button>
+
+        <button id="btn-sound-toggle" title="Toggle Sound" class="btn-chunky w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-lg shadow">
+          🔊
+        </button>
+
+        <button id="btn-parent-lock" class="btn-chunky px-3.5 py-2 rounded-2xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 text-sm font-bold flex items-center gap-1.5 shadow">
+          <span>🔒</span>
+          <span>Parent</span>
+          <span id="parent-voucher-dot" class="hidden w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+        </button>
+      </div>
+    </div>
+
+    <div id="nest-banner" class="w-full rounded-2xl p-3 sm:px-5 bg-slate-900/90 border border-slate-800 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3 w-full sm:w-auto">
+        <div class="text-2xl sm:text-3xl">🥚✨</div>
+        <div class="flex-1">
+          <div class="flex items-center justify-between sm:justify-start gap-2">
+            <span class="font-display font-bold text-sm sm:text-base text-white">Dinocorn Nest</span>
+            <span id="nest-progress-text" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">0 / 35 Drops</span>
+          </div>
+          <p class="text-xs text-slate-400">Everyone's praises fill the Nest together!</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 w-full sm:w-1/2">
+        <div class="flex-1 h-5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700">
+          <div id="nest-progress-bar" class="h-full rounded-full dinocorn-gradient transition-all duration-500" style="width: 0%;"></div>
+        </div>
+        <button id="btn-launch-nest" class="hidden btn-chunky px-4 py-2 rounded-xl font-display font-bold text-sm text-white dinocorn-gradient shadow-lg animate-bounce whitespace-nowrap">
+          🚀 HATCH NEST!
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="island-lanes" class="flex-1 w-full px-3 sm:px-6 pb-6 pt-1 grid grid-cols-1 lg:grid-cols-3 gap-4"></main>
+
+  <div id="modal-root" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-sm overflow-y-auto">
+    <div id="modal-content" class="w-full max-w-2xl rounded-3xl bg-slate-900 border-2 border-slate-700 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ============================================================
+    // FIREBASE CONFIGURATION (Spark Plan — dinocorn-island)
+    // ============================================================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDAVQ8tmXifDOD2cTzoxmtvTE9Tgs6jPgU",
+      authDomain: "dinocorn-island.firebaseapp.com",
+      projectId: "dinocorn-island",
+      storageBucket: "dinocorn-island.firebasestorage.app",
+      messagingSenderId: "695110880891",
+      appId: "1:695110880891:web:998c3b91fbdc52ad23dcde"
+    };
+    const HOUSEHOLD_COLLECTION = "dinocorn_households";
+    let roomCode = "ROBINS_FAMILY";
+
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      }
+      playTone(freq, duration = 0.2, type = 'sine', vol = 0.18, startTimeOffset = 0) {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + startTimeOffset;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+      wakeUp() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.playTone(f, 0.28, 'triangle', 0.18, i * 0.08));
+      }
+      roar() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.45);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      }
+      crunch() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.1;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        noise.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+      sparkle() {
+        [880, 1174.66, 1318.51, 1760].forEach((f, i) => this.playTone(f, 0.22, 'sine', 0.14, i * 0.05));
+      }
+      pop() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.11);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+      crystal(idx) {
+        const notes = [523.25, 659.25, 783.99];
+        this.playTone(notes[idx % 3], 0.35, 'triangle', 0.2);
+      }
+      fanfare() {
+        [
+          { f: 523.25, t: 0, d: 0.15 },
+          { f: 659.25, t: 0.12, d: 0.15 },
+          { f: 783.99, t: 0.24, d: 0.15 },
+          { f: 1046.5, t: 0.36, d: 0.45 }
+        ].forEach(n => this.playTone(n.f, n.d, 'triangle', 0.22, n.t));
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiAnimId = null;
+
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeConfetti);
+    resizeConfetti();
+
+    function launchConfetti(colors = ['#10b981', '#84cc16', '#2563eb', '#38bdf8', '#ec4899', '#f9a8d4'], count = 85) {
+      for (let i = 0; i < count; i++) {
+        confettiPieces.push({
+          x: Math.random() * confettiCanvas.width,
+          y: -20 - Math.random() * 120,
+          w: 7 + Math.random() * 8,
+          h: 5 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vx: (Math.random() - 0.5) * 6,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25
+        });
+      }
+      if (!confettiAnimId) animateConfetti();
+    }
+
+    function animateConfetti() {
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiPieces.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.rot += p.vrot;
+        confettiCtx.save();
+        confettiCtx.translate(p.x, p.y);
+        confettiCtx.rotate(p.rot);
+        confettiCtx.fillStyle = p.color;
+        confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        confettiCtx.restore();
+      });
+      confettiPieces = confettiPieces.filter(p => p.y < confettiCanvas.height + 40);
+      if (confettiPieces.length > 0) {
+        confettiAnimId = requestAnimationFrame(animateConfetti);
+      } else {
+        confettiAnimId = null;
+      }
+    }
+
+    const CHILD_CONFIG = {
+      rocky: {
+        id: 'rocky', name: 'Rocky', age: 4, habitat: 'Jungle Ridge',
+        tokenName: 'Green Dino Tooth', tokenIcon: '🦷', stepIcon: '🐾', petType: 'T-Rex',
+        primary: '#10b981', secondary: '#84cc16', dark: '#1f2937',
+        cardBg: 'bg-gradient-to-b from-emerald-950/90 via-neutral-900 to-neutral-950',
+        border: 'border-emerald-500/50', accentText: 'text-emerald-400',
+        pillBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+        btnBg: 'bg-emerald-600 hover:bg-emerald-500 text-white',
+        confetti: ['#10b981', '#84cc16', '#34d399', '#bef264'],
+        cosmetics: ['Leafy Crown', 'Dino Shades', 'Swamp Bubbles', 'Jungle Cape', 'Golden Roar Aura'],
+        miniGames: ['stomp', 'dig']
+      },
+      riley: {
+        id: 'riley', name: 'Riley', age: 4, habitat: 'Thunder Peak',
+        tokenName: 'Blue Lightning Tooth', tokenIcon: '⚡', stepIcon: '🦴', petType: 'Triceratops',
+        primary: '#2563eb', secondary: '#38bdf8', dark: '#cbd5e1',
+        cardBg: 'bg-gradient-to-b from-blue-950/90 via-slate-900 to-slate-950',
+        border: 'border-blue-500/50', accentText: 'text-sky-400',
+        pillBg: 'bg-blue-500/20 text-sky-300 border-blue-500/40',
+        btnBg: 'bg-blue-600 hover:bg-blue-500 text-white',
+        confetti: ['#2563eb', '#38bdf8', '#60a5fa', '#cbd5e1'],
+        cosmetics: ['Lightning Crest', 'Ice Horns', 'Meteor Helm', 'Frost Armor', 'Thunder Stomp Aura'],
+        miniGames: ['stomp', 'dig']
+      },
+      nellie: {
+        id: 'nellie', name: 'Nellie', age: 6, habitat: 'Cloudburst Meadow',
+        tokenName: 'Pink Star Charm', tokenIcon: '⭐', stepIcon: '✨', petType: 'Unicorn',
+        primary: '#ec4899', secondary: '#f9a8d4', dark: '#fff1f2',
+        cardBg: 'bg-gradient-to-b from-pink-950/90 via-rose-950/60 to-slate-950',
+        border: 'border-pink-400/50', accentText: 'text-pink-300',
+        pillBg: 'bg-pink-500/20 text-pink-200 border-pink-400/40',
+        btnBg: 'bg-pink-600 hover:bg-pink-500 text-white',
+        confetti: ['#ec4899', '#f9a8d4', '#fff1f2', '#f472b6'],
+        cosmetics: ['Pastel Crown', 'Sparkly Wings', 'Rainbow Mane', 'Star Wand Trail', 'Pearl Halo'],
+        miniGames: ['trace', 'bubbles', 'melody']
+      }
+    };
+
+    const HYBRIDS = [
+      { id: 'sparkle-rex', name: 'Sparkle-Rex', desc: 'A mighty T-Rex with a glowing unicorn horn!', color1: '#10b981', color2: '#ec4899' },
+      { id: 'rainbow-raptor', name: 'Rainbow Raptor', desc: 'Fastest dino on the island with a pastel mane!', color1: '#84cc16', color2: '#f9a8d4' },
+      { id: 'captain-stomp', name: 'Captain Stomp the Winged Stego', desc: 'Soars over Thunder Peak with shimmering wings!', color1: '#2563eb', color2: '#ec4899' },
+      { id: 'glitter-tops', name: 'Glitter-Tops', desc: 'Three sparkly horns and a cloud-soft tail!', color1: '#38bdf8', color2: '#f9a8d4' },
+      { id: 'comet-corn', name: 'Comet-Corn', desc: 'Zooms through the sky leaving green & blue stars!', color1: '#ec4899', color2: '#38bdf8' },
+      { id: 'disco-saurus', name: 'Disco-Saurus', desc: 'Throws a dance party whenever everyone shares!', color1: '#10b981', color2: '#2563eb' }
+    ];
+
+    const PRAISE_PRESETS = [
+      { id: 'listening', label: 'First-Time Listening', icon: '⚡', amber: 1, gems: 1, nest: 1 },
+      { id: 'kindness', label: 'Kindness & Sharing', icon: '❤️', amber: 1, gems: 1, nest: 1 },
+      { id: 'tidy', label: 'Tidy-Up Hero', icon: '🧹', amber: 1, gems: 1, nest: 1 },
+      { id: 'manners', label: 'Good Manners', icon: '👑', amber: 1, gems: 1, nest: 1 },
+      { id: 'brave', label: 'Brave Try', icon: '🛡️', amber: 1, gems: 1, nest: 1 },
+      { id: 'calm', label: 'Calm Comeback', icon: '🌈', amber: 1, gems: 1, nest: 1 }
+    ];
+
+    const DEFAULT_REWARDS = [
+      { id: 'r1', title: "Pick Tonight's Bedtime Story", icon: '📚', tier: 1, cost: 6, dailySingle: true },
+      { id: 'r2', title: 'Pick Car/Kitchen Playlist', icon: '🎵', tier: 1, cost: 6, dailySingle: false },
+      { id: 'r3', title: 'Line Leader / First Pick', icon: '🥇', tier: 1, cost: 6, dailySingle: true },
+      { id: 'r4', title: '15 Mins Extra Play Time', icon: '⏱️', tier: 1, cost: 6, dailySingle: false },
+      { id: 'r5', title: "Pick Tomorrow's Breakfast", icon: '🥞', tier: 1, cost: 6, dailySingle: false },
+      { id: 'r6', title: 'Stay Up 15 Mins Later', icon: '🌙', tier: 2, cost: 15, dailySingle: false },
+      { id: 'r7', title: 'Pick Family Game', icon: '🎲', tier: 2, cost: 15, dailySingle: false },
+      { id: 'r8', title: 'Bake Something Together', icon: '🧁', tier: 2, cost: 15, dailySingle: false },
+      { id: 'r9', title: 'Mini Treat', icon: '🍦', tier: 2, cost: 15, dailySingle: false },
+      { id: 'r10', title: '30 Mins 1-on-1 Parent Play', icon: '💛', tier: 2, cost: 15, dailySingle: false },
+      { id: 'r11', title: 'Choose Friday Dinner', icon: '🍕', tier: 3, cost: 35, dailySingle: true },
+      { id: 'r12', title: 'Pick Weekend Family Movie', icon: '🍿', tier: 3, cost: 35, dailySingle: false },
+      { id: 'r13', title: 'Morning Outing', icon: '🎢', tier: 3, cost: 40, dailySingle: false },
+      { id: 'r14', title: 'Small Toy / Book Voucher', icon: '🎁', tier: 3, cost: 45, dailySingle: false }
+    ];
+
+    function createInitialState() {
+      return {
+        parentPin: '1234',
+        nestDrops: 0,
+        nestTarget: 35,
+        unlockedHybrids: [],
+        lastCelebration: null,
+        children: {
+          rocky: { amberTotal: 0, eggProgress: 0, eggTarget: 3, eggsHatched: 0, wishGems: 0, unlockedCosmetics: [], equippedCosmetics: [] },
+          riley: { amberTotal: 0, eggProgress: 0, eggTarget: 3, eggsHatched: 0, wishGems: 0, unlockedCosmetics: [], equippedCosmetics: [] },
+          nellie: { amberTotal: 0, eggProgress: 0, eggTarget: 3, eggsHatched: 0, wishGems: 0, unlockedCosmetics: [], equippedCosmetics: [] }
+        },
+        rewards: JSON.parse(JSON.stringify(DEFAULT_REWARDS)),
+        vouchers: [],
+        logs: []
+      };
+    }
+
+    let appState = createInitialState();
+    let db = null;
+    let auth = null;
+    let unsubscribeSnapshot = null;
+    let lastSeenCelebrationId = null;
+    let parentSelectedKids = ['rocky'];
+    let parentName = 'Mum';
+    let activeParentTab = 'award';
+
+    function setSyncStatus(status, label) {
+      const dot = document.getElementById('sync-dot');
+      const lbl = document.getElementById('sync-label');
+      lbl.textContent = label;
+      dot.className = 'w-2 h-2 rounded-full inline-block ' + (
+        status === 'live' ? 'bg-emerald-400' :
+        status === 'local' ? 'bg-sky-400' : 'bg-amber-400 animate-pulse'
+      );
+    }
+
+    async function initFirebase() {
+      try {
+        if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith('REPLACE_')) {
+          setSyncStatus('local', 'Local Mode (Configure Firebase)');
+          renderAll();
+          return;
+        }
+        const app = initializeApp(FIREBASE_CONFIG);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        try { await signInAnonymously(auth); } catch (_) {}
+        subscribeToRoom(roomCode);
+      } catch (err) {
+        console.error('Firebase init fallback:', err);
+        setSyncStatus('local', 'Offline Mode');
+        renderAll();
+      }
+    }
+
+    function subscribeToRoom(code) {
+      if (!db) return;
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      roomCode = code.trim() || 'DINOCORN-HOME';
+      setSyncStatus('connecting', `Syncing ${roomCode}...`);
+
+      const docRef = doc(db, HOUSEHOLD_COLLECTION, roomCode);
+      unsubscribeSnapshot = onSnapshot(docRef, (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          appState = {
+            ...createInitialState(),
+            ...data,
+            children: {
+              rocky: { ...createInitialState().children.rocky, ...(data.children?.rocky || {}) },
+              riley: { ...createInitialState().children.riley, ...(data.children?.riley || {}) },
+              nellie: { ...createInitialState().children.nellie, ...(data.children?.nellie || {}) }
+            }
+          };
+          if (appState.lastCelebration && appState.lastCelebration.id !== lastSeenCelebrationId) {
+            lastSeenCelebrationId = appState.lastCelebration.id;
+            showToast(appState.lastCelebration.message, appState.lastCelebration.colors);
+            launchConfetti(appState.lastCelebration.colors, 70);
+            sfx.sparkle();
+          }
+        } else {
+          saveState();
+        }
+        setSyncStatus('live', 'Live Sync Active');
+        renderAll();
+      }, (error) => {
+        console.error('Firestore snapshot error:', error);
+        setSyncStatus('local', 'Local Mode');
+        renderAll();
+      });
+    }
+
+    async function saveState() {
+      renderAll();
+      if (!db) return;
+      try {
+        const docRef = doc(db, HOUSEHOLD_COLLECTION, roomCode);
+        await setDoc(docRef, appState);
+      } catch (err) {
+        console.error('Firestore save error:', err);
+      }
+    }
+
+    function renderPetSVG(childId, equipped = []) {
+      const has = (name) => equipped.includes(name);
+      if (childId === 'rocky') {
+        return `
+          <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-32 sm:h-32 drop-shadow-lg">
+            ${has('Golden Roar Aura') ? `<circle cx="70" cy="72" r="58" fill="none" stroke="#eab308" stroke-width="5" stroke-dasharray="10 6" opacity="0.85"/>` : ''}
+            ${has('Swamp Bubbles') ? `<circle cx="24" cy="40" r="7" fill="#84cc16" opacity="0.7"/><circle cx="116" cy="52" r="9" fill="#10b981" opacity="0.65"/><circle cx="108" cy="28" r="5" fill="#bef264" opacity="0.8"/>` : ''}
+            ${has('Jungle Cape') ? `<path d="M44 74 L22 118 L66 112 Z" fill="#84cc16" stroke="#1f2937" stroke-width="2"/>` : ''}
+            <path d="M36 96 Q20 92 26 78 Q38 82 52 80 Z" fill="#10b981"/>
+            <ellipse cx="68" cy="92" rx="26" ry="24" fill="#10b981"/>
+            <ellipse cx="74" cy="95" rx="14" ry="15" fill="#bef264"/>
+            <rect x="52" y="34" width="48" height="36" rx="14" fill="#10b981"/>
+            <polygon points="50,42 42,48 52,52" fill="#84cc16"/>
+            <polygon points="48,56 40,62 50,66" fill="#84cc16"/>
+            <circle cx="78" cy="48" r="5.5" fill="#1f2937"/>
+            <circle cx="80" cy="46" r="2" fill="#ffffff"/>
+            <path d="M74 61 Q86 66 96 58" fill="none" stroke="#1f2937" stroke-width="3" stroke-linecap="round"/>
+            <path d="M84 84 L96 80" stroke="#10b981" stroke-width="7" stroke-linecap="round"/>
+            <ellipse cx="58" cy="116" rx="9" ry="5" fill="#059669"/>
+            <ellipse cx="80" cy="116" rx="9" ry="5" fill="#059669"/>
+            ${has('Leafy Crown') ? `<path d="M56 34 L62 18 L72 28 L82 16 L88 34 Z" fill="#84cc16" stroke="#1f2937" stroke-width="2"/>` : ''}
+            ${has('Dino Shades') ? `<rect x="66" y="42" width="15" height="10" rx="3" fill="#1f2937"/><rect x="84" y="42" width="15" height="10" rx="3" fill="#1f2937"/><line x1="81" y1="47" x2="84" y2="47" stroke="#1f2937" stroke-width="3"/>` : ''}
+          </svg>
+        `;
+      }
+      if (childId === 'riley') {
+        return `
+          <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-32 sm:h-32 drop-shadow-lg">
+            ${has('Thunder Stomp Aura') ? `<circle cx="70" cy="72" r="58" fill="none" stroke="#38bdf8" stroke-width="5" stroke-dasharray="10 6" opacity="0.9"/>` : ''}
+            <circle cx="62" cy="56" r="26" fill="#38bdf8" stroke="#2563eb" stroke-width="3"/>
+            <ellipse cx="64" cy="94" rx="28" ry="22" fill="#2563eb"/>
+            ${has('Frost Armor') ? `<ellipse cx="64" cy="90" rx="22" ry="12" fill="#cbd5e1" opacity="0.85"/>` : ''}
+            <ellipse cx="82" cy="60" rx="24" ry="18" fill="#2563eb"/>
+            <polygon points="88,44 106,30 96,50" fill="${has('Ice Horns') ? '#e0f2fe' : '#cbd5e1'}"/>
+            <polygon points="74,42 84,24 84,45" fill="${has('Ice Horns') ? '#e0f2fe' : '#cbd5e1'}"/>
+            <polygon points="100,56 114,52 103,64" fill="${has('Ice Horns') ? '#e0f2fe' : '#cbd5e1'}"/>
+            <circle cx="84" cy="58" r="5" fill="#0f172a"/>
+            <circle cx="86" cy="56" r="1.8" fill="#ffffff"/>
+            <path d="M84 70 Q94 73 102 68" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
+            <ellipse cx="52" cy="115" rx="9" ry="5" fill="#1d4ed8"/>
+            <ellipse cx="78" cy="115" rx="9" ry="5" fill="#1d4ed8"/>
+            ${has('Lightning Crest') ? `<polygon points="62,22 52,38 62,38 56,52 72,34 62,34" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>` : ''}
+            ${has('Meteor Helm') ? `<path d="M62 46 Q82 28 100 48 Z" fill="#cbd5e1" stroke="#1e3a8a" stroke-width="2"/>` : ''}
+          </svg>
+        `;
+      }
+      return `
+        <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-32 sm:h-32 drop-shadow-lg">
+          ${has('Pearl Halo') ? `<ellipse cx="74" cy="20" rx="22" ry="6" fill="none" stroke="#fff1f2" stroke-width="4"/>` : ''}
+          ${has('Star Wand Trail') ? `<text x="16" y="42" font-size="18">✨</text><text x="108" y="48" font-size="18">⭐</text>` : ''}
+          ${has('Sparkly Wings') ? `<path d="M54 78 Q18 52 24 88 Q36 96 54 92 Z" fill="#fff1f2" stroke="#f9a8d4" stroke-width="2.5"/>` : ''}
+          <path d="M40 94 Q18 96 24 114 Q38 112 46 102 Z" fill="${has('Rainbow Mane') ? '#f472b6' : '#f9a8d4'}"/>
+          <ellipse cx="66" cy="94" rx="24" ry="20" fill="#fff1f2" stroke="#f9a8d4" stroke-width="2"/>
+          <path d="M68 82 L76 48 L96 56 L86 86 Z" fill="#fff1f2"/>
+          <ellipse cx="86" cy="54" rx="20" ry="15" fill="#fff1f2" stroke="#f9a8d4" stroke-width="2"/>
+          <path d="M66 44 Q58 56 64 70 Q72 64 72 48 Z" fill="${has('Rainbow Mane') ? '#ec4899' : '#f9a8d4'}"/>
+          <polygon points="88,40 104,18 96,44" fill="#ec4899" stroke="#fff1f2" stroke-width="1.5"/>
+          <circle cx="88" cy="52" r="4.5" fill="#831843"/>
+          <circle cx="89.5" cy="50.5" r="1.6" fill="#ffffff"/>
+          <ellipse cx="96" cy="58" rx="4" ry="2.5" fill="#f9a8d4" opacity="0.8"/>
+          <rect x="52" y="108" width="8" height="12" rx="4" fill="#ec4899"/>
+          <rect x="74" y="108" width="8" height="12" rx="4" fill="#ec4899"/>
+          ${has('Pastel Crown') ? `<path d="M72 40 L76 28 L82 36 L88 28 L92 40 Z" fill="#f9a8d4" stroke="#ec4899" stroke-width="2"/>` : ''}
+        </svg>
+      `;
+    }
+
+    function renderEggSVG(childId, crackLevel = 0, sizeClass = 'w-20 h-24') {
+      const cfg = CHILD_CONFIG[childId];
+      const crackOpacity = Math.min(1, crackLevel * 0.25);
+      return `
+        <svg viewBox="0 0 100 120" class="${sizeClass} drop-shadow-xl">
+          <path d="M50 8 C22 8 10 52 14 82 C17 104 32 114 50 114 C68 114 83 104 86 82 C90 52 78 8 50 8 Z" fill="${cfg.primary}" stroke="#ffffff" stroke-width="3" stroke-opacity="0.35"/>
+          <circle cx="34" cy="48" r="9" fill="${cfg.secondary}" opacity="0.65"/>
+          <circle cx="68" cy="72" r="12" fill="${cfg.secondary}" opacity="0.55"/>
+          <circle cx="44" cy="90" r="7" fill="${cfg.secondary}" opacity="0.6"/>
+          ${crackLevel > 0 ? `<path d="M50 26 L42 46 L56 58 L44 76 L58 92" fill="none" stroke="#ffffff" stroke-width="${2 + crackLevel * 0.4}" stroke-linecap="round" stroke-linejoin="round" opacity="${crackOpacity}"/>` : ''}
+          ${crackLevel > 2 ? `<path d="M24 62 L42 56 M76 50 L56 58" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>` : ''}
+        </svg>
+      `;
+    }
+
+    function renderHybridSVG(hybrid, unlocked) {
+      if (!unlocked) {
+        return `<svg viewBox="0 0 100 100" class="w-20 h-20 opacity-40"><circle cx="50" cy="54" r="34" fill="#334155"/><text x="50" y="64" text-anchor="middle" font-size="34" fill="#94a3b8" font-weight="bold">?</text></svg>`;
+      }
+      return `
+        <svg viewBox="0 0 120 120" class="w-24 h-24 drop-shadow-lg">
+          <circle cx="60" cy="60" r="50" fill="${hybrid.color1}" opacity="0.22"/>
+          <path d="M40 62 Q14 40 20 72 Q32 78 46 74 Z" fill="${hybrid.color2}" opacity="0.9"/>
+          <ellipse cx="60" cy="78" rx="26" ry="20" fill="${hybrid.color1}"/>
+          <circle cx="72" cy="48" r="18" fill="${hybrid.color1}"/>
+          <polygon points="78,34 98,12 88,40" fill="${hybrid.color2}" stroke="#ffffff" stroke-width="2"/>
+          <circle cx="76" cy="46" r="4" fill="#0f172a"/>
+          <circle cx="77.5" cy="44.5" r="1.5" fill="#ffffff"/>
+          <text x="20" y="34" font-size="16">✨</text>
+          <text x="90" y="88" font-size="16">⭐</text>
+        </svg>
+      `;
+    }
+
+    function showToast(message, colors = ['#10b981', '#2563eb', '#ec4899']) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'animate-toast pointer-events-auto max-w-xl w-full rounded-2xl px-5 py-3.5 bg-slate-900/95 border-2 text-center shadow-2xl font-display text-base sm:text-lg font-bold text-white';
+      el.style.borderColor = colors[0] || '#ec4899';
+      el.textContent = message;
+      container.innerHTML = '';
+      container.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 4200);
+    }
+
+    function renderAll() {
+      const nestPct = Math.min(100, Math.round((appState.nestDrops / appState.nestTarget) * 100));
+      document.getElementById('nest-progress-text').textContent = `${appState.nestDrops} / ${appState.nestTarget} Drops`;
+      document.getElementById('nest-progress-bar').style.width = `${nestPct}%`;
+      document.getElementById('hybrid-count-badge').textContent = `${appState.unlockedHybrids.length}/${HYBRIDS.length}`;
+
+      const launchBtn = document.getElementById('btn-launch-nest');
+      if (appState.nestDrops >= appState.nestTarget) launchBtn.classList.remove('hidden');
+      else launchBtn.classList.add('hidden');
+
+      const pendingVouchers = appState.vouchers.filter(v => v.status === 'pending').length;
+      const vDot = document.getElementById('parent-voucher-dot');
+      if (pendingVouchers > 0) vDot.classList.remove('hidden');
+      else vDot.classList.add('hidden');
+
+      const lanesContainer = document.getElementById('island-lanes');
+      lanesContainer.innerHTML = ['rocky', 'riley', 'nellie'].map(childId => {
+        const cfg = CHILD_CONFIG[childId];
+        const st = appState.children[childId];
+        const isEggReady = st.eggProgress >= st.eggTarget;
+
+        let stonesHtml = '';
+        for (let i = 0; i < st.eggTarget; i++) {
+          const filled = i < st.eggProgress;
+          stonesHtml += `
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-base sm:text-lg transition-all duration-300 border-2 ${
+              filled ? 'scale-105 shadow-md text-white' : 'bg-slate-900/60 border-slate-700/60 opacity-40'
+            }" style="${filled ? `background:${cfg.primary}; border-color:${cfg.secondary}; box-shadow:0 0 12px ${cfg.primary}88;` : ''}">
+              ${cfg.stepIcon}
+            </div>
+          `;
+        }
+
+        return `
+          <section class="rounded-3xl p-4 sm:p-5 border-2 ${cfg.cardBg} ${cfg.border} shadow-xl flex flex-col justify-between gap-4 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-2xl sm:text-3xl font-bold font-display text-white flex items-center gap-2"><span>${cfg.name}</span></h2>
+                <p class="text-xs sm:text-sm font-bold ${cfg.accentText}">${cfg.habitat}</p>
+              </div>
+              <div class="px-3.5 py-2 rounded-2xl border ${cfg.pillBg} flex items-center gap-2 shadow">
+                <span class="text-xl">${cfg.tokenIcon}</span>
+                <div class="leading-tight">
+                  <div class="text-lg font-extrabold font-display">${st.wishGems}</div>
+                  <div class="text-[10px] uppercase tracking-wider opacity-80">Wish Gems</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-around py-2 gap-2">
+              <button data-action="pet" data-child="${childId}" class="group flex flex-col items-center focus:outline-none">
+                <div id="pet-wrap-${childId}" class="transition-transform group-hover:scale-105">
+                  ${renderPetSVG(childId, st.equippedCosmetics)}
+                </div>
+                <span class="mt-1 text-xs font-bold px-2.5 py-1 rounded-full bg-slate-900/70 border border-slate-700 text-slate-200">
+                  👕 Wardrobe (${st.unlockedCosmetics.length}/${cfg.cosmetics.length})
+                </span>
+              </button>
+
+              <div class="flex flex-col items-center">
+                <div class="${isEggReady ? 'animate-egg-ready cursor-pointer' : 'animate-egg-wobble'}" ${isEggReady ? `data-action="hatch" data-child="${childId}"` : ''}>
+                  ${renderEggSVG(childId, isEggReady ? 3 : Math.floor((st.eggProgress / st.eggTarget) * 2), 'w-20 h-24 sm:w-24 sm:h-28')}
+                </div>
+                ${isEggReady ? `
+                  <button data-action="hatch" data-child="${childId}" class="btn-chunky mt-2 px-4 py-2 rounded-2xl font-display font-bold text-sm shadow-lg animate-pulse ${cfg.btnBg}">
+                    🎉 HATCH ME!
+                  </button>
+                ` : `
+                  <span class="mt-2 text-xs font-bold text-slate-300">${st.eggTarget - st.eggProgress} more to hatch!</span>
+                `}
+              </div>
+            </div>
+
+            <div class="rounded-2xl p-3 bg-slate-950/50 border border-white/10">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Magic Amber Trail</span>
+                <span class="text-xs font-bold ${cfg.accentText}">Egg #${st.eggsHatched + 1}</span>
+              </div>
+              <div class="flex items-center justify-center flex-wrap gap-2">${stonesHtml}</div>
+            </div>
+
+            <button data-action="shop" data-child="${childId}" class="btn-chunky w-full py-3.5 px-4 rounded-2xl font-display font-bold text-base flex items-center justify-center gap-2 shadow-lg ${cfg.btnBg}">
+              <span>🎁</span><span>${cfg.name}'s Rewards Shop</span>
+            </button>
+          </section>
+        `;
+      }).join('');
+    }
+
+    const modalRoot = document.getElementById('modal-root');
+    const modalContent = document.getElementById('modal-content');
+
+    function openModal(html, maxWidth = 'max-w-2xl') {
+      modalContent.className = `w-full ${maxWidth} rounded-3xl bg-slate-900 border-2 border-slate-700 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col`;
+      modalContent.innerHTML = html;
+      modalRoot.classList.remove('hidden');
+      modalRoot.classList.add('flex');
+    }
+
+    function closeModal() {
+      modalRoot.classList.add('hidden');
+      modalRoot.classList.remove('flex');
+      modalContent.innerHTML = '';
+    }
+
+    function openWardrobeModal(childId) {
+      const cfg = CHILD_CONFIG[childId];
+      const st = appState.children[childId];
+      const itemsHtml = cfg.cosmetics.map(item => {
+        const unlocked = st.unlockedCosmetics.includes(item);
+        const equipped = st.equippedCosmetics.includes(item);
+        return `
+          <button data-wardrobe-toggle="${item}" data-child="${childId}" ${!unlocked ? 'disabled' : ''} class="btn-chunky p-3 rounded-2xl border-2 text-left flex items-center justify-between transition-all ${
+            !unlocked ? 'bg-slate-950/50 border-slate-800 text-slate-500 cursor-not-allowed'
+              : equipped ? `${cfg.pillBg} border-current shadow-md`
+                : 'bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700'
+          }">
+            <span class="font-bold text-sm">${unlocked ? '✨' : '🔒'} ${item}</span>
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full ${equipped ? 'bg-white/20' : 'bg-slate-900/60'}">
+              ${!unlocked ? 'Hatch Eggs' : equipped ? 'Wearing' : 'Wear'}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      openModal(`
+        <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 class="text-2xl font-bold font-display text-white">${cfg.name}'s Pet Wardrobe</h3>
+            <p class="text-xs ${cfg.accentText}">Tap unlocked flair to dress up your ${cfg.petType}!</p>
+          </div>
+          <button data-close-modal class="btn-chunky w-11 h-11 rounded-2xl bg-slate-800 text-xl">✕</button>
+        </div>
+        <div class="p-5 overflow-y-auto flex flex-col items-center gap-5">
+          <div class="p-4 rounded-3xl bg-slate-950/60 border border-slate-800">${renderPetSVG(childId, st.equippedCosmetics)}</div>
+          <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3">${itemsHtml}</div>
+        </div>
+      `);
+    }
+
+    function openRewardsShopModal(childId) {
+      const cfg = CHILD_CONFIG[childId];
+      const st = appState.children[childId];
+      const todayStr = new Date().toDateString();
+
+      const tiersHtml = [
+        { num: 1, title: 'Tier 1 — Quick Wins' },
+        { num: 2, title: 'Tier 2 — Fun Treats' },
+        { num: 3, title: 'Tier 3 — Big Prizes' }
+      ].map(t => {
+        const items = appState.rewards.filter(r => r.tier === t.num);
+        if (!items.length) return '';
+        return `
+          <div class="mb-5">
+            <h4 class="font-display font-bold text-sm uppercase tracking-wider text-slate-400 mb-2.5">${t.title}</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${items.map(r => {
+                const canAfford = st.wishGems >= r.cost;
+                const bookedToday = r.dailySingle && appState.vouchers.find(v =>
+                  v.rewardId === r.id && v.status !== 'refunded' && new Date(v.createdAt).toDateString() === todayStr
+                );
+                const bookedName = bookedToday ? CHILD_CONFIG[bookedToday.childId]?.name : '';
+                return `
+                  <div class="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700 flex flex-col justify-between gap-2.5">
+                    <div class="flex items-center gap-2.5">
+                      <span class="text-2xl">${r.icon}</span>
+                      <div>
+                        <div class="font-bold text-sm text-white leading-snug">${r.title}</div>
+                        <div class="text-xs font-bold ${cfg.accentText} mt-0.5">${cfg.tokenIcon} ${r.cost} Wish Gems</div>
+                      </div>
+                    </div>
+                    ${bookedToday ? `<div class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30">📅 Booked tonight by ${bookedName} — claim for tomorrow?</div>` : ''}
+                    <button data-claim-reward="${r.id}" data-child="${childId}" ${!canAfford ? 'disabled' : ''} class="btn-chunky w-full py-2 px-3 rounded-xl font-display font-bold text-sm ${canAfford ? cfg.btnBg : 'bg-slate-900 text-slate-500 cursor-not-allowed'}">
+                      ${canAfford ? (bookedToday ? 'Claim for Tomorrow!' : 'Claim Reward!') : `Need ${r.cost - st.wishGems} more`}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      openModal(`
+        <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 class="text-2xl font-bold font-display text-white">${cfg.name}'s Rewards Shop</h3>
+            <p class="text-sm font-bold ${cfg.accentText}">${cfg.tokenIcon} ${st.wishGems} Wish Gems available</p>
+          </div>
+          <button data-close-modal class="btn-chunky w-11 h-11 rounded-2xl bg-slate-800 text-xl">✕</button>
+        </div>
+        <div class="p-5 overflow-y-auto">${tiersHtml}</div>
+      `, 'max-w-3xl');
+    }
+
+    function openStickerBookModal() {
+      const cardsHtml = HYBRIDS.map(h => {
+        const unlocked = appState.unlockedHybrids.includes(h.id);
+        return `
+          <div class="p-4 rounded-2xl border-2 flex flex-col items-center text-center gap-2 ${unlocked ? 'bg-slate-800/80 border-pink-500/40' : 'bg-slate-950/60 border-slate-800'}">
+            ${renderHybridSVG(h, unlocked)}
+            <div class="font-display font-bold text-base ${unlocked ? 'text-white' : 'text-slate-500'}">${unlocked ? h.name : 'Mystery Dinocorn'}</div>
+            <p class="text-xs text-slate-400">${unlocked ? h.desc : 'Fill the Dinocorn Nest together to hatch!'}</p>
+          </div>
+        `;
+      }).join('');
+
+      openModal(`
+        <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 class="text-2xl font-bold font-display text-white">📖 Dinocorn Sticker Book</h3>
+            <p class="text-xs text-slate-400">Unlocked ${appState.unlockedHybrids.length} of ${HYBRIDS.length} silly family hybrids!</p>
+          </div>
+          <button data-close-modal class="btn-chunky w-11 h-11 rounded-2xl bg-slate-800 text-xl">✕</button>
+        </div>
+        <div class="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3">${cardsHtml}</div>
+      `, 'max-w-3xl');
+    }
+
+    function launchChildMiniGame(childId, onComplete) {
+      const cfg = CHILD_CONFIG[childId];
+      const pick = cfg.miniGames[Math.floor(Math.random() * cfg.miniGames.length)];
+      if (pick === 'stomp') startStompAndCrack(childId, onComplete);
+      else if (pick === 'dig') startFossilDig(childId, onComplete);
+      else if (pick === 'trace') startStarTrace(childId, onComplete);
+      else if (pick === 'bubbles') startBubblePop(childId, onComplete);
+      else startCrystalMelody(childId, onComplete);
+    }
+
+    function startStompAndCrack(childId, onComplete) {
+      const cfg = CHILD_CONFIG[childId];
+      let taps = 0;
+      const target = 12;
+      openModal(`
+        <div id="mg-stomp-box" class="p-6 flex flex-col items-center text-center gap-4">
+          <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">🦖 STOMP &amp; CRACK!</h3>
+          <p class="text-sm font-bold ${cfg.accentText}">Tap the egg ${target} times to crack it open!</p>
+          <div class="w-full max-w-xs h-4 bg-slate-800 rounded-full overflow-hidden">
+            <div id="stomp-bar" class="h-full transition-all duration-150" style="width:0%; background:${cfg.primary};"></div>
+          </div>
+          <button id="stomp-egg-btn" class="my-4 focus:outline-none active:scale-90 transition-transform">
+            <div id="stomp-egg-svg">${renderEggSVG(childId, 0, 'w-44 h-52')}</div>
+          </button>
+          <div id="stomp-count" class="font-display text-2xl font-bold text-white">0 / ${target}</div>
+        </div>
+      `, 'max-w-md');
+
+      const btn = document.getElementById('stomp-egg-btn');
+      const box = document.getElementById('mg-stomp-box');
+      btn.addEventListener('click', () => {
+        taps++;
+        sfx.crunch();
+        box.classList.remove('animate-shake');
+        void box.offsetWidth;
+        box.classList.add('animate-shake');
+        document.getElementById('stomp-bar').style.width = `${Math.min(100, (taps / target) * 100)}%`;
+        document.getElementById('stomp-count').textContent = `${taps} / ${target}`;
+        document.getElementById('stomp-egg-svg').innerHTML = renderEggSVG(childId, Math.ceil((taps / target) * 4), 'w-44 h-52');
+        if (taps >= target) {
+          sfx.roar();
+          launchConfetti(cfg.confetti, 90);
+          closeModal();
+          onComplete();
+        }
+      });
+    }
+
+    function startFossilDig(childId, onComplete) {
+      const cfg = CHILD_CONFIG[childId];
+      openModal(`
+        <div class="p-6 flex flex-col items-center text-center gap-4">
+          <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">🦴 FOSSIL DIG!</h3>
+          <p class="text-sm font-bold ${cfg.accentText}">Rub away the mud with your finger to uncover the prize!</p>
+          <div class="relative w-64 h-64 rounded-3xl overflow-hidden border-4 flex items-center justify-center bg-slate-950" style="border-color:${cfg.primary};">
+            <div class="text-7xl select-none pointer-events-none">${cfg.tokenIcon}</div>
+            <canvas id="dig-canvas" width="256" height="256" class="absolute inset-0 w-full h-full touch-none cursor-pointer"></canvas>
+          </div>
+          <div id="dig-pct" class="font-display text-lg font-bold text-slate-300">0% Cleared</div>
+        </div>
+      `, 'max-w-md');
+
+      const canvas = document.getElementById('dig-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#573d28';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 90; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#422c1b' : '#6e4e35';
+        ctx.beginPath();
+        ctx.arc(Math.random() * 256, Math.random() * 256, 4 + Math.random() * 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      let isDrawing = false, done = false;
+      function scratch(clientX, clientY) {
+        if (done) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = ((clientX - rect.left) / rect.width) * 256;
+        const y = ((clientY - rect.top) / rect.height) * 256;
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(x, y, 26, 0, Math.PI * 2);
+        ctx.fill();
+        const pixels = ctx.getImageData(0, 0, 256, 256).data;
+        let cleared = 0;
+        for (let i = 3; i < pixels.length; i += 16) if (pixels[i] === 0) cleared++;
+        const pct = Math.round((cleared / (pixels.length / 16)) * 100);
+        document.getElementById('dig-pct').textContent = `${pct}% Cleared`;
+        if (pct >= 62 && !done) {
+          done = true;
+          sfx.roar();
+          launchConfetti(cfg.confetti, 90);
+          setTimeout(() => { closeModal(); onComplete(); }, 300);
+        }
+      }
+      canvas.addEventListener('pointerdown', (e) => { isDrawing = true; sfx.crunch(); scratch(e.clientX, e.clientY); });
+      canvas.addEventListener('pointermove', (e) => { if (isDrawing) scratch(e.clientX, e.clientY); });
+      window.addEventListener('pointerup', () => { isDrawing = false; });
+    }
+
+    function startStarTrace(childId, onComplete) {
+      const cfg = CHILD_CONFIG[childId];
+      const stars = [{ x: 50, y: 200 }, { x: 95, y: 75 }, { x: 140, y: 150 }, { x: 185, y: 75 }, { x: 230, y: 200 }];
+      let nextIdx = 0;
+      openModal(`
+        <div class="p-6 flex flex-col items-center text-center gap-4">
+          <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">✨ MAGIC STAR TRACE!</h3>
+          <p class="text-sm font-bold text-pink-300">Tap or drag through the stars in order: 1 → 5!</p>
+          <canvas id="trace-canvas" width="280" height="260" class="rounded-3xl bg-slate-950 border-4 border-pink-400/60 touch-none cursor-pointer"></canvas>
+        </div>
+      `, 'max-w-md');
+
+      const canvas = document.getElementById('trace-canvas');
+      const ctx = canvas.getContext('2d');
+      function drawStars() {
+        ctx.clearRect(0, 0, 280, 260);
+        if (nextIdx > 1) {
+          ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(stars[0].x, stars[0].y);
+          for (let i = 1; i < nextIdx; i++) ctx.lineTo(stars[i].x, stars[i].y);
+          ctx.stroke();
+        }
+        stars.forEach((s, i) => {
+          const hit = i < nextIdx, isNext = i === nextIdx;
+          ctx.beginPath(); ctx.arc(s.x, s.y, isNext ? 24 : 20, 0, Math.PI * 2);
+          ctx.fillStyle = hit ? '#ec4899' : isNext ? '#f9a8d4' : '#334155';
+          ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff1f2'; ctx.stroke();
+          ctx.fillStyle = hit ? '#ffffff' : '#0f172a'; ctx.font = 'bold 18px Fredoka, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, s.y + 1);
+        });
+      }
+      drawStars();
+      function checkHit(clientX, clientY) {
+        if (nextIdx >= stars.length) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = ((clientX - rect.left) / rect.width) * 280;
+        const y = ((clientY - rect.top) / rect.height) * 260;
+        const target = stars[nextIdx];
+        if (Math.hypot(x - target.x, y - target.y) < 34) {
+          sfx.playTone(523 + nextIdx * 110, 0.22, 'sine', 0.2);
+          nextIdx++;
+          drawStars();
+          if (nextIdx >= stars.length) {
+            sfx.fanfare();
+            launchConfetti(cfg.confetti, 90);
+            setTimeout(() => { closeModal(); onComplete(); }, 350);
+          }
+        }
+      }
+      canvas.addEventListener('pointerdown', (e) => checkHit(e.clientX, e.clientY));
+      canvas.addEventListener('pointermove', (e) => { if (e.buttons > 0) checkHit(e.clientX, e.clientY); });
+    }
+
+    function startBubblePop(childId, onComplete) {
+      const cfg = CHILD_CONFIG[childId];
+      let popped = 0; const target = 8;
+      openModal(`
+        <div class="p-6 flex flex-col items-center text-center gap-3">
+          <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">🫧 CLOUD BUBBLE POP!</h3>
+          <p class="text-sm font-bold text-pink-300">Pop ${target} floating bubbles to collect the magic!</p>
+          <div id="bubble-stage" class="relative w-full h-72 rounded-3xl bg-gradient-to-b from-pink-950/80 to-slate-950 border-2 border-pink-400/50 overflow-hidden"></div>
+          <div id="bubble-count" class="font-display text-xl font-bold text-white">0 / ${target} Popped</div>
+        </div>
+      `, 'max-w-md');
+
+      const stage = document.getElementById('bubble-stage');
+      let intervalId = null;
+      function spawnBubble() {
+        if (!document.getElementById('bubble-stage')) { clearInterval(intervalId); return; }
+        const b = document.createElement('button');
+        const size = 56 + Math.floor(Math.random() * 20);
+        b.style.width = `${size}px`; b.style.height = `${size}px`;
+        b.style.left = `${8 + Math.random() * 72}%`; b.style.bottom = '-64px';
+        b.style.animation = `floatUp ${3.2 + Math.random() * 1.5}s linear forwards`;
+        b.className = 'absolute rounded-full bg-pink-400/40 border-2 border-pink-200 flex items-center justify-center text-2xl shadow-lg cursor-pointer';
+        b.textContent = '⭐';
+        b.addEventListener('pointerdown', () => {
+          sfx.pop(); b.remove(); popped++;
+          const counter = document.getElementById('bubble-count');
+          if (counter) counter.textContent = `${popped} / ${target} Popped`;
+          if (popped >= target) {
+            clearInterval(intervalId); sfx.fanfare(); launchConfetti(cfg.confetti, 90); closeModal(); onComplete();
+          }
+        });
+        stage.appendChild(b);
+        setTimeout(() => { if (b.parentNode) b.remove(); }, 5000);
+      }
+      spawnBubble(); spawnBubble();
+      intervalId = setInterval(spawnBubble, 650);
+    }
+
+    function startCrystalMelody(childId, onComplete) {
+      const cfg = CHILD_CONFIG[childId];
+      const sequence = [0, 1, 2].sort(() => Math.random() - 0.5);
+      let userStep = 0, locked = true;
+      openModal(`
+        <div class="p-6 flex flex-col items-center text-center gap-4">
+          <h3 class="text-2xl sm:text-3xl font-bold font-display text-white">💎 CRYSTAL MELODY!</h3>
+          <p id="melody-status" class="text-sm font-bold text-pink-300">Watch &amp; listen carefully...</p>
+          <div class="flex items-center justify-center gap-4 my-4">
+            <button data-crystal="0" class="btn-chunky w-20 h-24 rounded-2xl bg-pink-500/30 border-2 border-pink-300 text-4xl transition-all">💎</button>
+            <button data-crystal="1" class="btn-chunky w-20 h-24 rounded-2xl bg-rose-400/30 border-2 border-rose-200 text-4xl transition-all">🌸</button>
+            <button data-crystal="2" class="btn-chunky w-20 h-24 rounded-2xl bg-fuchsia-500/30 border-2 border-fuchsia-300 text-4xl transition-all">⭐</button>
+          </div>
+        </div>
+      `, 'max-w-md');
+
+      const btns = Array.from(modalContent.querySelectorAll('[data-crystal]'));
+      function flashCrystal(idx) {
+        const b = btns[idx]; if (!b) return;
+        sfx.crystal(idx);
+        b.classList.add('scale-110', 'bg-pink-400', 'shadow-xl');
+        setTimeout(() => b.classList.remove('scale-110', 'bg-pink-400', 'shadow-xl'), 380);
+      }
+      function playDemo() {
+        locked = true; userStep = 0;
+        const status = document.getElementById('melody-status');
+        if (status) status.textContent = 'Watch & listen carefully...';
+        sequence.forEach((cIdx, step) => setTimeout(() => flashCrystal(cIdx), 500 + step * 650));
+        setTimeout(() => { locked = false; if (status) status.textContent = 'Your turn! Tap them in the same order!'; }, 500 + sequence.length * 650);
+      }
+      btns.forEach((b, idx) => {
+        b.addEventListener('click', () => {
+          if (locked) return;
+          flashCrystal(idx);
+          if (idx === sequence[userStep]) {
+            userStep++;
+            if (userStep >= sequence.length) {
+              locked = true; sfx.fanfare(); launchConfetti(cfg.confetti, 90);
+              setTimeout(() => { closeModal(); onComplete(); }, 400);
+            }
+          } else {
+            const status = document.getElementById('melody-status');
+            if (status) status.textContent = 'Oops! Watch again...';
+            setTimeout(playDemo, 700);
+          }
+        });
+      });
+      playDemo();
+    }
+
+    function startDinocornLaunchPad() {
+      const locked = { rocky: false, riley: false, nellie: false };
+      openModal(`
+        <div id="launch-box" class="p-6 flex flex-col items-center text-center gap-5">
+          <h3 class="text-3xl font-bold font-display bg-clip-text text-transparent dinocorn-gradient">🚀 DINOCORN LAUNCH PAD!</h3>
+          <p class="text-sm text-slate-300">Rocky, Riley &amp; Nellie: Press your colour buttons together (or tap each one to lock it in)!</p>
+          <div class="w-full grid grid-cols-3 gap-3 my-2">
+            <button id="pad-rocky" class="btn-chunky h-32 rounded-3xl bg-emerald-600/30 border-4 border-emerald-500 flex flex-col items-center justify-center gap-1 font-display font-bold text-white"><span class="text-3xl">🦖</span><span>Rocky</span><span class="text-xs opacity-80">TAP!</span></button>
+            <button id="pad-riley" class="btn-chunky h-32 rounded-3xl bg-blue-600/30 border-4 border-blue-500 flex flex-col items-center justify-center gap-1 font-display font-bold text-white"><span class="text-3xl">🦕</span><span>Riley</span><span class="text-xs opacity-80">TAP!</span></button>
+            <button id="pad-nellie" class="btn-chunky h-32 rounded-3xl bg-pink-600/30 border-4 border-pink-400 flex flex-col items-center justify-center gap-1 font-display font-bold text-white"><span class="text-3xl">🦄</span><span>Nellie</span><span class="text-xs opacity-80">TAP!</span></button>
+          </div>
+        </div>
+      `, 'max-w-lg');
+
+      function activatePad(childId, activeClass) {
+        if (locked[childId]) return;
+        locked[childId] = true; sfx.sparkle();
+        const el = document.getElementById(`pad-${childId}`);
+        el.classList.add(activeClass, 'scale-105', 'shadow-2xl');
+        el.querySelector('span:last-child').textContent = 'READY! ✓';
+        if (locked.rocky && locked.riley && locked.nellie) {
+          document.getElementById('launch-box').classList.add('animate-shake');
+          sfx.fanfare();
+          launchConfetti(['#10b981', '#2563eb', '#ec4899', '#84cc16', '#38bdf8', '#f9a8d4'], 140);
+          setTimeout(() => {
+            const nextHybrid = HYBRIDS.find(h => !appState.unlockedHybrids.includes(h.id)) || HYBRIDS[0];
+            if (!appState.unlockedHybrids.includes(nextHybrid.id)) appState.unlockedHybrids.push(nextHybrid.id);
+            appState.nestDrops = Math.max(0, appState.nestDrops - appState.nestTarget);
+            appState.nestTarget = 50;
+            appState.lastCelebration = { id: String(Date.now()), message: `🎉 TEAMWORK! You hatched ${nextHybrid.name}!`, colors: ['#10b981', '#2563eb', '#ec4899'] };
+            lastSeenCelebrationId = appState.lastCelebration.id;
+            saveState();
+            openModal(`
+              <div class="p-8 flex flex-col items-center text-center gap-4">
+                <h3 class="text-3xl font-bold font-display bg-clip-text text-transparent dinocorn-gradient">HATCHED: ${nextHybrid.name}!</h3>
+                ${renderHybridSVG(nextHybrid, true)}
+                <p class="text-slate-200 font-bold">${nextHybrid.desc}</p>
+                <p class="text-xs text-slate-400">Added to your Dinocorn Sticker Book + Family Treat Unlocked!</p>
+                <button data-close-modal class="btn-chunky px-8 py-3 rounded-2xl font-display font-bold text-white dinocorn-gradient">Awesome! 🎉</button>
+              </div>
+            `, 'max-w-md');
+          }, 550);
+        }
+      }
+      document.getElementById('pad-rocky').addEventListener('pointerdown', () => activatePad('rocky', 'bg-emerald-600'));
+      document.getElementById('pad-riley').addEventListener('pointerdown', () => activatePad('riley', 'bg-blue-600'));
+      document.getElementById('pad-nellie').addEventListener('pointerdown', () => activatePad('nellie', 'bg-pink-600'));
+    }
+
+    function openParentPinModal() {
+      let entered = '';
+      function renderPin() {
+        const dots = [0, 1, 2, 3].map(i => `<div class="w-4 h-4 rounded-full border-2 ${i < entered.length ? 'bg-pink-400 border-pink-400' : 'border-slate-600'}"></div>`).join('');
+        openModal(`
+          <div class="p-6 flex flex-col items-center text-center gap-4">
+            <div class="w-full flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-400">Default PIN: 1234</span>
+              <button data-close-modal class="btn-chunky w-10 h-10 rounded-xl bg-slate-800">✕</button>
+            </div>
+            <h3 class="text-2xl font-bold font-display text-white">🔒 Parent Access</h3>
+            <div class="flex gap-3 my-1">${dots}</div>
+            <div id="pin-err" class="text-xs font-bold text-rose-400 h-4"></div>
+            <div class="grid grid-cols-3 gap-2.5 w-full max-w-xs">
+              ${[1,2,3,4,5,6,7,8,9,'C',0,'⌫'].map(k => `<button data-pin-key="${k}" class="btn-chunky py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 font-display text-xl font-bold text-white border border-slate-700">${k}</button>`).join('')}
+            </div>
+          </div>
+        `, 'max-w-sm');
+
+        modalContent.querySelectorAll('[data-pin-key]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const k = btn.dataset.pinKey;
+            if (k === 'C') entered = '';
+            else if (k === '⌫') entered = entered.slice(0, -1);
+            else if (entered.length < 4) entered += k;
+            if (entered.length === 4) {
+              if (entered === appState.parentPin) { openParentDashboard(); return; }
+              entered = ''; renderPin();
+              const err = document.getElementById('pin-err');
+              if (err) err.textContent = 'Wrong PIN — try again';
+              return;
+            }
+            renderPin();
+          });
+        });
+      }
+      renderPin();
+    }
+
+    function openParentDashboard() {
+      const todayStr = new Date().toDateString();
+      const pendingCount = appState.vouchers.filter(v => v.status === 'pending').length;
+      const todayCounts = { rocky: 0, riley: 0, nellie: 0 };
+      appState.logs.forEach(l => {
+        if (!l.undone && new Date(l.createdAt).toDateString() === todayStr && todayCounts[l.childId] !== undefined) todayCounts[l.childId]++;
+      });
+
+      const tabBtn = (id, label) => `<button data-parent-tab="${id}" class="btn-chunky flex-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeParentTab === id ? 'bg-slate-700 text-white shadow' : 'text-slate-400 hover:text-white'}">${label}</button>`;
+      let bodyHtml = '';
+
+      if (activeParentTab === 'award') {
+        bodyHtml = `
+          <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-around text-xs font-bold mb-4">
+            <div class="flex items-center gap-1.5 text-emerald-400"><span>Rocky:</span><span>${'●'.repeat(Math.min(6, todayCounts.rocky)) || '○'}</span></div>
+            <div class="flex items-center gap-1.5 text-sky-400"><span>Riley:</span><span>${'●'.repeat(Math.min(6, todayCounts.riley)) || '○'}</span></div>
+            <div class="flex items-center gap-1.5 text-pink-300"><span>Nellie:</span><span>${'●'.repeat(Math.min(6, todayCounts.nellie)) || '○'}</span></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 mb-4">
+            ${['rocky', 'riley', 'nellie'].map(id => {
+              const cfg = CHILD_CONFIG[id], sel = parentSelectedKids.includes(id);
+              return `<button data-toggle-kid="${id}" class="btn-chunky py-2.5 px-3 rounded-2xl border-2 font-display font-bold text-sm transition-all ${sel ? `${cfg.btnBg} border-white shadow-lg` : 'bg-slate-800 border-slate-700 text-slate-400'}">${sel ? '✓ ' : ''}${cfg.name}</button>`;
+            }).join('')}
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 mb-3">
+            ${PRAISE_PRESETS.map(p => `<button data-award-preset="${p.id}" class="btn-chunky p-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left flex items-center gap-2.5"><span class="text-2xl">${p.icon}</span><div><div class="font-bold text-xs sm:text-sm text-white leading-tight">${p.label}</div><div class="text-[11px] text-slate-400">+1 Amber · +1 Gem</div></div></button>`).join('')}
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 mb-4">
+            <button data-award-bonus="super" class="btn-chunky p-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-left"><div class="font-bold text-sm text-amber-300">🌟 Super Effort</div><div class="text-[11px] text-amber-200/80">+2 Amber · +2 Gems · +2 Nest</div></button>
+            <button data-award-bonus="teamwork" class="btn-chunky p-3 rounded-2xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-500/40 text-left"><div class="font-bold text-sm text-pink-200">🤝 Teamwork Spark</div><div class="text-[11px] text-pink-200/80">+1 Each +2 Extra Nest</div></button>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="praise-note" type="text" placeholder="Optional 1-line note (e.g. Tidied Lego fast!)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-pink-400" />
+            <div class="flex gap-1.5">
+              ${['Mum', 'Dad'].map(n => `<button data-parent-name="${n}" class="btn-chunky px-4 py-2 rounded-xl text-xs font-bold border ${parentName === n ? 'bg-slate-700 border-white text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}">${n}</button>`).join('')}
+            </div>
+          </div>
+        `;
+      } else if (activeParentTab === 'vouchers') {
+        const list = appState.vouchers.slice().reverse();
+        bodyHtml = list.length === 0 ? `<div class="text-center py-10 text-slate-400 text-sm">No reward vouchers claimed yet!</div>`
+          : `<div class="flex flex-col gap-3">${list.map(v => {
+              const cfg = CHILD_CONFIG[v.childId];
+              return `
+                <div class="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700 flex flex-col gap-2">
+                  <div class="flex items-center justify-between">
+                    <div class="font-bold text-sm text-white"><span class="${cfg.accentText}">${cfg.name}</span> claimed: ${v.rewardTitle}</div>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full ${v.status === 'pending' ? 'bg-amber-500/20 text-amber-300' : v.status === 'fulfilled' ? 'bg-emerald-500/20 text-emerald-300' : v.status === 'saved' ? 'bg-sky-500/20 text-sky-300' : 'bg-slate-700 text-slate-400'}">${v.status.toUpperCase()}</span>
+                  </div>
+                  ${v.status === 'pending' || v.status === 'saved' ? `<div class="flex gap-2"><button data-voucher-act="fulfilled" data-vid="${v.id}" class="btn-chunky flex-1 py-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white">✓ Fulfill</button><button data-voucher-act="saved" data-vid="${v.id}" class="btn-chunky flex-1 py-1.5 rounded-xl bg-sky-600 text-xs font-bold text-white">📅 Save Tomorrow</button><button data-voucher-act="refunded" data-vid="${v.id}" class="btn-chunky flex-1 py-1.5 rounded-xl bg-rose-600/80 text-xs font-bold text-white">↩ Refund</button></div>` : ''}
+                </div>
+              `;
+            }).join('')}</div>`;
+      } else if (activeParentTab === 'rewards') {
+        bodyHtml = `
+          <form id="add-reward-form" class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4">
+            <input name="title" required placeholder="New reward title..." class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
+            <input name="cost" type="number" min="1" value="10" required class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
+            <button type="submit" class="btn-chunky rounded-xl bg-pink-600 font-bold text-sm text-white">+ Add</button>
+          </form>
+          <div class="flex flex-col gap-2 mb-4">
+            ${appState.rewards.map(r => `<div class="p-2.5 px-3.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-center justify-between gap-2"><div class="text-sm font-bold text-white">${r.icon} ${r.title} <span class="text-xs text-slate-400">(${r.cost} Gems · T${r.tier})</span></div><button data-del-reward="${r.id}" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-xs font-bold">Delete</button></div>`).join('')}
+          </div>
+          <button id="btn-reset-rewards" class="btn-chunky w-full py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 border border-slate-700">Reset Default Rewards</button>
+        `;
+      } else {
+        const logsHtml = appState.logs.slice().reverse().slice(0, 15).map(l => {
+          const cfg = CHILD_CONFIG[l.childId];
+          return `<div class="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700 flex items-center justify-between gap-2 text-xs ${l.undone ? 'opacity-45 line-through' : ''}"><div><span class="font-bold ${cfg.accentText}">${cfg.name}</span> · ${l.label} ${l.note ? `<span class="text-slate-400">("${l.note}")</span>` : ''}<div class="text-[10px] text-slate-500">By ${l.awardedBy} • ${new Date(l.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div></div>${!l.undone ? `<button data-undo-log="${l.id}" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Undo</button>` : ''}</div>`;
+        }).join('');
+        bodyHtml = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <label class="text-xs font-bold text-slate-400 block mb-1">Household Sync Room Code</label>
+              <div class="flex gap-2">
+                <input id="input-room-code" value="${roomCode}" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-white" />
+                <button id="btn-join-room" class="btn-chunky px-3 rounded-xl bg-sky-600 text-xs font-bold text-white">Sync</button>
+              </div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <label class="text-xs font-bold text-slate-400 block mb-1">Change Parent PIN (4 digits)</label>
+              <div class="flex gap-2">
+                <input id="input-new-pin" maxlength="4" value="${appState.parentPin}" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-white" />
+                <button id="btn-save-pin" class="btn-chunky px-3 rounded-xl bg-emerald-600 text-xs font-bold text-white">Save</button>
+              </div>
+            </div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-pink-500/30 mb-4">
+            <div class="text-xs font-bold text-pink-300 uppercase tracking-wider mb-2">🧪 Test Lab — Preview Mini-Games</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button data-test-hatch="rocky" class="btn-chunky py-2 px-2 rounded-xl bg-emerald-600/30 border border-emerald-500 text-xs font-bold text-emerald-200">Hatch Rocky</button>
+              <button data-test-hatch="riley" class="btn-chunky py-2 px-2 rounded-xl bg-blue-600/30 border border-blue-500 text-xs font-bold text-sky-200">Hatch Riley</button>
+              <button data-test-hatch="nellie" class="btn-chunky py-2 px-2 rounded-xl bg-pink-600/30 border border-pink-500 text-xs font-bold text-pink-200">Hatch Nellie</button>
+              <button id="btn-test-nest" class="btn-chunky py-2 px-2 rounded-xl dinocorn-gradient text-xs font-bold text-white">Fill Nest 🚀</button>
+            </div>
+          </div>
+          <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Recent Praise Log</h4>
+          <div class="flex flex-col gap-2">${logsHtml || '<div class="text-xs text-slate-500">No praises logged yet.</div>'}</div>
+        `;
+      }
+
+      openModal(`
+        <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+          <h3 class="text-xl font-bold font-display text-white">👨‍👩‍👧‍👦 Parent Remote</h3>
+          <button data-close-modal class="btn-chunky w-10 h-10 rounded-xl bg-slate-800">✕</button>
+        </div>
+        <div class="p-2 bg-slate-950/60 border-b border-slate-800 flex gap-1.5">
+          ${tabBtn('award', '⭐ Award')}
+          ${tabBtn('vouchers', `🎟️ Vouchers${pendingCount ? ` (${pendingCount})` : ''}`)}
+          ${tabBtn('rewards', '🎁 Rewards')}
+          ${tabBtn('settings', '⚙️ Log & Lab')}
+        </div>
+        <div class="p-4 overflow-y-auto">${bodyHtml}</div>
+      `, 'max-w-2xl');
+
+      modalContent.querySelectorAll('[data-parent-tab]').forEach(b => b.addEventListener('click', () => { activeParentTab = b.dataset.parentTab; openParentDashboard(); }));
+      modalContent.querySelectorAll('[data-toggle-kid]').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.toggleKid;
+        if (parentSelectedKids.includes(id)) { if (parentSelectedKids.length > 1) parentSelectedKids = parentSelectedKids.filter(k => k !== id); }
+        else parentSelectedKids.push(id);
+        openParentDashboard();
+      }));
+      modalContent.querySelectorAll('[data-parent-name]').forEach(b => b.addEventListener('click', () => { parentName = b.dataset.parentName; openParentDashboard(); }));
+      modalContent.querySelectorAll('[data-award-preset]').forEach(b => b.addEventListener('click', () => {
+        const preset = PRAISE_PRESETS.find(p => p.id === b.dataset.awardPreset);
+        awardPraise(parentSelectedKids, preset.label, preset.amber, preset.gems, preset.nest, document.getElementById('praise-note')?.value.trim() || '');
+      }));
+      modalContent.querySelectorAll('[data-award-bonus]').forEach(b => b.addEventListener('click', () => {
+        const note = document.getElementById('praise-note')?.value.trim() || '';
+        if (b.dataset.awardBonus === 'super') awardPraise(parentSelectedKids, 'Super Effort', 2, 2, 2, note);
+        else awardPraise(parentSelectedKids, 'Teamwork Spark', 1, 1, 1, note, 2);
+      }));
+      modalContent.querySelectorAll('[data-voucher-act]').forEach(b => b.addEventListener('click', () => {
+        const v = appState.vouchers.find(item => item.id === b.dataset.vid);
+        if (!v) return;
+        v.status = b.dataset.voucherAct;
+        if (v.status === 'refunded') appState.children[v.childId].wishGems += v.cost;
+        saveState(); openParentDashboard();
+      }));
+      const addForm = document.getElementById('add-reward-form');
+      if (addForm) addForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(addForm);
+        const cost = Math.max(1, parseInt(fd.get('cost'), 10) || 10);
+        appState.rewards.push({ id: 'r-' + Date.now(), title: String(fd.get('title')).trim(), icon: '🎁', tier: cost <= 10 ? 1 : cost <= 25 ? 2 : 3, cost, dailySingle: false });
+        saveState(); openParentDashboard();
+      });
+      modalContent.querySelectorAll('[data-del-reward]').forEach(b => b.addEventListener('click', () => { appState.rewards = appState.rewards.filter(r => r.id !== b.dataset.delReward); saveState(); openParentDashboard(); }));
+      const resetRewardsBtn = document.getElementById('btn-reset-rewards');
+      if (resetRewardsBtn) resetRewardsBtn.addEventListener('click', () => { appState.rewards = JSON.parse(JSON.stringify(DEFAULT_REWARDS)); saveState(); openParentDashboard(); });
+      modalContent.querySelectorAll('[data-undo-log]').forEach(b => b.addEventListener('click', () => {
+        const log = appState.logs.find(l => l.id === b.dataset.undoLog);
+        if (!log || log.undone) return;
+        log.undone = true;
+        const st = appState.children[log.childId];
+        st.amberTotal = Math.max(0, st.amberTotal - log.amber);
+        st.eggProgress = Math.max(0, st.eggProgress - log.amber);
+        st.wishGems = Math.max(0, st.wishGems - log.gems);
+        appState.nestDrops = Math.max(0, appState.nestDrops - log.nest);
+        saveState(); openParentDashboard();
+      }));
+      const joinRoomBtn = document.getElementById('btn-join-room');
+      if (joinRoomBtn) joinRoomBtn.addEventListener('click', () => { subscribeToRoom(document.getElementById('input-room-code').value); showToast(`🔗 Synced to room: ${roomCode}`); closeModal(); });
+      const savePinBtn = document.getElementById('btn-save-pin');
+      if (savePinBtn) savePinBtn.addEventListener('click', () => { const val = document.getElementById('input-new-pin').value.replace(/\D/g, ''); if (val.length === 4) { appState.parentPin = val; saveState(); showToast('🔒 Parent PIN updated!'); } });
+      modalContent.querySelectorAll('[data-test-hatch]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.testHatch; appState.children[id].eggProgress = appState.children[id].eggTarget; saveState(); closeModal(); triggerEggHatch(id); }));
+      const testNestBtn = document.getElementById('btn-test-nest');
+      if (testNestBtn) testNestBtn.addEventListener('click', () => { appState.nestDrops = appState.nestTarget; saveState(); closeModal(); startDinocornLaunchPad(); });
+    }
+
+    function awardPraise(kidIds, label, amber, gems, nestPerKid, note = '', extraNest = 0) {
+      const names = []; let colors = [];
+      kidIds.forEach(id => {
+        const st = appState.children[id];
+        st.amberTotal += amber;
+        st.eggProgress = Math.min(st.eggTarget, st.eggProgress + amber);
+        st.wishGems += gems;
+        appState.nestDrops += nestPerKid;
+        names.push(CHILD_CONFIG[id].name);
+        colors = colors.concat(CHILD_CONFIG[id].confetti);
+        appState.logs.push({ id: 'log-' + Date.now() + '-' + id, childId: id, label, amber, gems, nest: nestPerKid, note, awardedBy: parentName, createdAt: Date.now(), undone: false });
+      });
+      appState.nestDrops += extraNest;
+      const msg = `🌟 ${names.join(' & ')} earned ${label}! (+${gems} Gems)`;
+      appState.lastCelebration = { id: String(Date.now()), message: msg, colors };
+      lastSeenCelebrationId = appState.lastCelebration.id;
+      saveState(); sfx.sparkle(); launchConfetti(colors, 80); showToast(msg, colors); openParentDashboard();
+    }
+
+    function triggerEggHatch(childId) {
+      const cfg = CHILD_CONFIG[childId], st = appState.children[childId];
+      launchChildMiniGame(childId, () => {
+        st.eggsHatched += 1; st.eggProgress = 0;
+        st.eggTarget = ((st.eggsHatched + 1) % 4 === 0) ? 8 : 5;
+        const nextCosmetic = cfg.cosmetics.find(c => !st.unlockedCosmetics.includes(c));
+        let unlockMsg = `🎉 ${cfg.name} hatched Egg #${st.eggsHatched}!`;
+        if (nextCosmetic) {
+          st.unlockedCosmetics.push(nextCosmetic);
+          st.equippedCosmetics.push(nextCosmetic);
+          unlockMsg = `🎉 ${cfg.name} hatched Egg #${st.eggsHatched} & unlocked ${nextCosmetic}!`;
+        }
+        appState.lastCelebration = { id: String(Date.now()), message: unlockMsg, colors: cfg.confetti };
+        lastSeenCelebrationId = appState.lastCelebration.id;
+        saveState(); showToast(unlockMsg, cfg.confetti);
+      });
+    }
+
+    document.getElementById('btn-wakeup').addEventListener('click', () => {
+      sfx.unlock(); sfx.wakeUp(); launchConfetti(['#10b981', '#2563eb', '#ec4899'], 60);
+      document.getElementById('wakeup-overlay').classList.add('hidden');
+    });
+    document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
+      sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊' : '🔇';
+    });
+    document.getElementById('btn-sticker-book').addEventListener('click', openStickerBookModal);
+    document.getElementById('btn-launch-nest').addEventListener('click', startDinocornLaunchPad);
+    document.getElementById('btn-parent-lock').addEventListener('click', openParentPinModal);
+
+    document.getElementById('island-lanes').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action, childId = btn.dataset.child;
+      if (action === 'pet') {
+        const wrap = document.getElementById(`pet-wrap-${childId}`);
+        if (wrap) { wrap.classList.remove('animate-pet-jump'); void wrap.offsetWidth; wrap.classList.add('animate-pet-jump'); }
+        if (childId === 'nellie') sfx.sparkle(); else sfx.roar();
+        setTimeout(() => openWardrobeModal(childId), 260);
+      } else if (action === 'hatch') triggerEggHatch(childId);
+      else if (action === 'shop') openRewardsShopModal(childId);
+    });
+
+    modalRoot.addEventListener('click', (e) => {
+      if (e.target === modalRoot || e.target.closest('[data-close-modal]')) { closeModal(); return; }
+      const wBtn = e.target.closest('[data-wardrobe-toggle]');
+      if (wBtn) {
+        const childId = wBtn.dataset.child, item = wBtn.dataset.wardrobeToggle, st = appState.children[childId];
+        if (st.equippedCosmetics.includes(item)) st.equippedCosmetics = st.equippedCosmetics.filter(c => c !== item);
+        else st.equippedCosmetics.push(item);
+        sfx.sparkle(); saveState(); openWardrobeModal(childId); return;
+      }
+      const cBtn = e.target.closest('[data-claim-reward]');
+      if (cBtn) {
+        const childId = cBtn.dataset.child, reward = appState.rewards.find(r => r.id === cBtn.dataset.claimReward), st = appState.children[childId];
+        if (!reward || st.wishGems < reward.cost) return;
+        launchChildMiniGame(childId, () => {
+          st.wishGems -= reward.cost;
+          appState.vouchers.push({ id: 'v-' + Date.now(), childId, rewardId: reward.id, rewardTitle: reward.title, cost: reward.cost, status: 'pending', createdAt: Date.now() });
+          const msg = `🎟️ ${CHILD_CONFIG[childId].name} claimed: ${reward.title}!`;
+          appState.lastCelebration = { id: String(Date.now()), message: msg, colors: CHILD_CONFIG[childId].confetti };
+          lastSeenCelebrationId = appState.lastCelebration.id;
+          saveState(); showToast(msg, CHILD_CONFIG[childId].confetti);
+        });
+      }
+    });
+
+    renderAll();
+    initFirebase();
+  </script>
+</body>
+</html>

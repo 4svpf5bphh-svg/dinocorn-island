@@ -1,0 +1,181 @@
+rules_version = '2';
+
+// ===============================================================
+// Dinocorn Island — Cloud Firestore Security Rules (Phase 1)
+// ===============================================================
+//
+// Phase 1 Access Model (Firebase Spark Plan):
+//   - Access is restricted strictly to the single secret household
+//     document: /dinocorn_households/ROBINS_FAMILY
+//     (matching HOUSEHOLD_COLLECTION = "dinocorn_households" and
+//      roomCode = "ROBINS_FAMILY" in public/index.html).
+//   - Authentication is NOT yet enforced in Phase 1 because the app
+//     uses a secret room code + parent PIN and wraps
+//     signInAnonymously(auth) in try/catch. Requiring
+//     request.auth != null would break Phase 1 if Anonymous Auth is
+//     not enabled in the Firebase project.
+//   - Document deletion is denied; all other collections, documents,
+//     and subcollections are denied by default.
+//
+// Phase 2 Upgrade Path (Recommended Before Broad Sharing):
+//   - Enable Firebase Authentication (Email/Password or Google Sign-In
+//     for parents, and/or Anonymous Auth with verified membership).
+//   - Store authorized parent UIDs (or use custom claims) and require
+//     request.auth != null && isHouseholdMember() on read/write.
+//   - Move parentPin validation and sensitive mutations server-side
+//     (e.g., Cloud Functions) so clients cannot read or bypass the PIN.
+//   - Split PII or parent-only fields into separate protected docs.
+//
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: dinocorn_households
+// Document ID: ROBINS_FAMILY (exact secret household code)
+// Fields (all required on create and update):
+//   - parentPin: string (required, exactly 4 digits) - Parent dashboard PIN
+//   - nestDrops: number (required, 0..100000) - Shared nest progress drops
+//   - nestTarget: number (required, 1..10000) - Drops needed to hatch hybrid
+//   - unlockedHybrids: list (required, max 20 items) - Unlocked hybrid IDs
+//   - lastCelebration: map | null (required) - Latest broadcast toast/confetti
+//       - id: string (required, 1..50 chars)
+//       - message: string (required, 1..300 chars)
+//       - colors: list (required, max 20 items)
+//   - children: map (required, keys exactly: rocky, riley, nellie)
+//       - amberTotal: number (required, 0..100000)
+//       - eggProgress: number (required, 0..10000)
+//       - eggTarget: number (required, 1..100)
+//       - eggsHatched: number (required, 0..10000)
+//       - wishGems: number (required, 0..100000)
+//       - unlockedCosmetics: list (required, max 50 items)
+//       - equippedCosmetics: list (required, max 50 items)
+//   - rewards: list (required, max 100 items) - Reward store catalog
+//   - vouchers: list (required, max 1000 items) - Claimed reward vouchers
+//   - logs: list (required, max 2000 items) - Parent award/undo history
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------
+    // Helper Functions
+    // ---------------------------------------------------------------
+
+    // Validate that the root document contains all required fields
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the root document contains no extraneous fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate a bounded list
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate a bounded non-negative number
+    function isBoundedNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // Validate a string with length bounds
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // ---------------------------------------------------------------
+    // Domain Validators (Used in BOTH create and update)
+    // ---------------------------------------------------------------
+
+    function isValidCelebration(cel) {
+      return cel == null || (
+        cel is map &&
+        cel.keys().hasOnly(['id', 'message', 'colors']) &&
+        cel.keys().hasAll(['id', 'message', 'colors']) &&
+        isBoundedString(cel.id, 1, 50) &&
+        isBoundedString(cel.message, 1, 300) &&
+        isValidList(cel.colors, 20)
+      );
+    }
+
+    function isValidChildState(child) {
+      let allowed = [
+        'amberTotal',
+        'eggProgress',
+        'eggTarget',
+        'eggsHatched',
+        'wishGems',
+        'unlockedCosmetics',
+        'equippedCosmetics'
+      ];
+      return child is map &&
+        child.keys().hasOnly(allowed) &&
+        child.keys().hasAll(allowed) &&
+        isBoundedNumber(child.amberTotal, 0, 100000) &&
+        isBoundedNumber(child.eggProgress, 0, 10000) &&
+        isBoundedNumber(child.eggTarget, 1, 100) &&
+        isBoundedNumber(child.eggsHatched, 0, 10000) &&
+        isBoundedNumber(child.wishGems, 0, 100000) &&
+        isValidList(child.unlockedCosmetics, 50) &&
+        isValidList(child.equippedCosmetics, 50);
+    }
+
+    function isValidChildren(children) {
+      let childKeys = ['rocky', 'riley', 'nellie'];
+      return children is map &&
+        children.keys().hasOnly(childKeys) &&
+        children.keys().hasAll(childKeys) &&
+        isValidChildState(children.rocky) &&
+        isValidChildState(children.riley) &&
+        isValidChildState(children.nellie);
+    }
+
+    function isValidHousehold(data) {
+      let allowed = [
+        'parentPin',
+        'nestDrops',
+        'nestTarget',
+        'unlockedHybrids',
+        'lastCelebration',
+        'children',
+        'rewards',
+        'vouchers',
+        'logs'
+      ];
+      return hasOnlyAllowedFields(allowed) &&
+        hasRequiredFields(allowed) &&
+        data.parentPin is string &&
+        data.parentPin.matches('^[0-9]{4}$') &&
+        isBoundedNumber(data.nestDrops, 0, 100000) &&
+        isBoundedNumber(data.nestTarget, 1, 10000) &&
+        isValidList(data.unlockedHybrids, 20) &&
+        isValidCelebration(data.lastCelebration) &&
+        isValidChildren(data.children) &&
+        isValidList(data.rewards, 100) &&
+        isValidList(data.vouchers, 1000) &&
+        isValidList(data.logs, 2000);
+    }
+
+    // ---------------------------------------------------------------
+    // Secret Household Document (Phase 1)
+    // ---------------------------------------------------------------
+    // Phase 2 TODO: Add `request.auth != null` and household member
+    // verification once Firebase Auth is enabled on the project.
+    match /dinocorn_households/ROBINS_FAMILY {
+      allow read: if true;
+      allow create, update: if isValidHousehold(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // Default Deny All Other Paths
+    // ---------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
