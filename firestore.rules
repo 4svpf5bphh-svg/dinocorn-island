@@ -32,7 +32,7 @@ rules_version = '2';
 //
 // Collection: dinocorn_households
 // Document ID: ROBINS_FAMILY (exact secret household code)
-// Fields (9 required, 4 optional on create and update):
+// Fields (9 required, 5 optional on create and update):
 //   - parentPin: string (required, exactly 4 digits) - Parent dashboard PIN
 //   - nestDrops: number (required, 0..100000) - Shared nest progress drops
 //   - nestTarget: number (required, 1..10000) - Drops needed to hatch hybrid
@@ -49,6 +49,13 @@ rules_version = '2';
 //       - wishGems: number (required, 0..100000)
 //       - unlockedCosmetics: list (required, max 50 items)
 //       - equippedCosmetics: list (required, max 50 items)
+//       - magic: map (optional, keys subset of: finish, aura, frame, weather, voiceFx, favTrick)
+//           - finish: string (optional, 'classic' | 'holo' | 'gold' | 'crystal' | 'glow')
+//           - aura: string (optional, 'none' | 'elemental' | 'starlight' | 'plasma')
+//           - frame: string (optional, 'classic' | 'molten' | 'voltage' | 'rosegold' | 'prism')
+//           - weather: string (optional, 'ambient' | 'bubbles' | 'fireflies' | 'meteors')
+//           - voiceFx: string (optional, 'normal' | 'chipmunk' | 'giant' | 'robot')
+//           - favTrick: string (optional, 'bounce' | 'jelly' | 'rocket' | 'signature')
 //   - rewards: list (required, max 100 items) - Reward store catalog
 //   - vouchers: list (required, max 1000 items) - Claimed reward vouchers
 //   - logs: list (required, max 2000 items) - Parent award/undo history
@@ -62,6 +69,9 @@ rules_version = '2';
 //       - id: string (required, 1..60 chars)
 //       - from: string (required, 'rocky' | 'riley' | 'nellie')
 //       - to: string (required, 'rocky' | 'riley' | 'nellie')
+//       - ts: number (required, >= 0)
+//   - lastDisco: map | null (optional) - Latest Dinocorn Disco event
+//       - id: string (required, 1..60 chars)
 //       - ts: number (required, >= 0)
 //
 // ===============================================================
@@ -113,8 +123,20 @@ service cloud.firestore {
       );
     }
 
+    function isValidMagic(m) {
+      let keys = ['finish', 'aura', 'frame', 'weather', 'voiceFx', 'favTrick'];
+      return m is map &&
+        m.keys().hasOnly(keys) &&
+        (!('finish' in m) || (m.finish is string && m.finish in ['classic', 'holo', 'gold', 'crystal', 'glow'])) &&
+        (!('aura' in m) || (m.aura is string && m.aura in ['none', 'elemental', 'starlight', 'plasma'])) &&
+        (!('frame' in m) || (m.frame is string && m.frame in ['classic', 'molten', 'voltage', 'rosegold', 'prism'])) &&
+        (!('weather' in m) || (m.weather is string && m.weather in ['ambient', 'bubbles', 'fireflies', 'meteors'])) &&
+        (!('voiceFx' in m) || (m.voiceFx is string && m.voiceFx in ['normal', 'chipmunk', 'giant', 'robot'])) &&
+        (!('favTrick' in m) || (m.favTrick is string && m.favTrick in ['bounce', 'jelly', 'rocket', 'signature']));
+    }
+
     function isValidChildState(child) {
-      let allowed = [
+      let required = [
         'amberTotal',
         'eggProgress',
         'eggTarget',
@@ -123,16 +145,27 @@ service cloud.firestore {
         'unlockedCosmetics',
         'equippedCosmetics'
       ];
+      let allowed = [
+        'amberTotal',
+        'eggProgress',
+        'eggTarget',
+        'eggsHatched',
+        'wishGems',
+        'unlockedCosmetics',
+        'equippedCosmetics',
+        'magic'
+      ];
       return child is map &&
         child.keys().hasOnly(allowed) &&
-        child.keys().hasAll(allowed) &&
+        child.keys().hasAll(required) &&
         isBoundedNumber(child.amberTotal, 0, 100000) &&
         isBoundedNumber(child.eggProgress, 0, 10000) &&
         isBoundedNumber(child.eggTarget, 1, 100) &&
         isBoundedNumber(child.eggsHatched, 0, 10000) &&
         isBoundedNumber(child.wishGems, 0, 100000) &&
         isValidList(child.unlockedCosmetics, 50) &&
-        isValidList(child.equippedCosmetics, 50);
+        isValidList(child.equippedCosmetics, 50) &&
+        (!('magic' in child) || isValidMagic(child.magic));
     }
 
     function isValidChildren(children) {
@@ -177,6 +210,17 @@ service cloud.firestore {
       );
     }
 
+    function isValidDisco(disco) {
+      let keys = ['id', 'ts'];
+      return disco == null || (
+        disco is map &&
+        disco.keys().hasOnly(keys) &&
+        disco.keys().hasAll(keys) &&
+        isBoundedString(disco.id, 1, 60) &&
+        (disco.ts is int || disco.ts is float) && disco.ts >= 0
+      );
+    }
+
     function isValidHousehold(data) {
       let required = [
         'parentPin',
@@ -202,7 +246,8 @@ service cloud.firestore {
         'skyMode',
         'quietMode',
         'autoSleepy',
-        'lastCheer'
+        'lastCheer',
+        'lastDisco'
       ];
       return hasOnlyAllowedFields(allowed) &&
         hasRequiredFields(required) &&
@@ -219,7 +264,8 @@ service cloud.firestore {
         (!('skyMode' in data) || isValidSkyMode(data.skyMode)) &&
         (!('quietMode' in data) || isValidQuietMode(data.quietMode)) &&
         (!('autoSleepy' in data) || isValidAutoSleepy(data.autoSleepy)) &&
-        (!('lastCheer' in data) || isValidCheer(data.lastCheer));
+        (!('lastCheer' in data) || isValidCheer(data.lastCheer)) &&
+        (!('lastDisco' in data) || isValidDisco(data.lastDisco));
     }
 
     // ---------------------------------------------------------------
