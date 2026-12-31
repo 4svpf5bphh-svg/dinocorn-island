@@ -885,6 +885,7 @@
 <body class="bg-[#0f172a] text-slate-50 flex flex-col" style="min-height: 100vh; min-height: 100dvh;">
 
   <canvas id="confetti-canvas"></canvas>
+  <canvas id="cheer-cannon-canvas"></canvas>
 
   <!-- Friendly Sound Unlock Splash Overlay (iPad Safari Audio Guardrail) -->
   <div id="wakeup-overlay" class="safe-modal-overlay modal-backdrop-fixed flex flex-col text-center bg-slate-950/95 backdrop-blur-md" style="z-index: 70;">
@@ -2100,8 +2101,31 @@
         frame: isMagicUnlocked(childId, 'frame', m.frame) ? m.frame : 'classic',
         weather: isMagicUnlocked(childId, 'weather', m.weather) ? m.weather : 'ambient',
         voiceFx: isMagicUnlocked(childId, 'voiceFx', m.voiceFx) ? m.voiceFx : 'normal',
-        favTrick: isMagicUnlocked(childId, 'trick', m.favTrick) ? m.favTrick : 'bounce'
+        favTrick: isMagicUnlocked(childId, 'trick', m.favTrick) ? m.favTrick : 'bounce',
+        eggSkin: isMagicUnlocked(childId, 'eggSkin', m.eggSkin) ? m.eggSkin : 'auto',
+        cheerTier: isMagicUnlocked(childId, 'cheerTier', m.cheerTier) ? m.cheerTier : 'auto'
       };
+    }
+
+    function resolveEffectiveEggSkin(childId) {
+      const st = appState.children[childId];
+      const m = getEffectiveMagic(childId);
+      if (m.eggSkin && m.eggSkin !== 'auto') return m.eggSkin;
+      const h = st ? Math.max(0, parseInt(st.eggsHatched, 10) || 0) : 0;
+      if (h === 0) return 'classic';
+      if (h === 1) return 'lava';
+      if (h === 2) return 'crystal';
+      if (h === 3) return 'nebula';
+      return 'disco';
+    }
+
+    function resolveEffectiveCheerTier(childId) {
+      const m = getEffectiveMagic(childId);
+      if (m.cheerTier && m.cheerTier !== 'auto') return m.cheerTier;
+      if (isMagicUnlocked(childId, 'cheerTier', 'rainbow')) return 'rainbow';
+      if (isMagicUnlocked(childId, 'cheerTier', 'confetti')) return 'confetti';
+      if (isMagicUnlocked(childId, 'cheerTier', 'fireworks')) return 'fireworks';
+      return 'sparkle';
     }
 
     function isDiscoUnlocked() {
@@ -2295,7 +2319,7 @@
       );
     }
 
-    const BUILD_TAG = 'wave-a-magic-v1';
+    const BUILD_TAG = 'wave-b-tactile-v1';
     const isHatching = { rocky: false, riley: false, nellie: false };
     let lastLocalWriteAt = 0;
     let confirmAdjustHatch = null; // { childId, delta: -1 | 1 }
@@ -2489,14 +2513,279 @@
       }
     }
 
-    function triggerCheerBurst(targetChildId, fromChildId, playAudio) {
+    // ===== WAVE B PART 3: Full-Screen Viewport Cheer Cannon Engine =====
+    const cheerCanvas = document.getElementById('cheer-cannon-canvas');
+    const cheerCtx = cheerCanvas ? cheerCanvas.getContext('2d') : null;
+    let cheerFXItems = [];
+    let cheerRafId = null;
+
+    function resizeCheerCanvas() {
+      if (!cheerCanvas) return;
+      cheerCanvas.width = window.innerWidth;
+      cheerCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCheerCanvas);
+    resizeCheerCanvas();
+
+    function ensureCheerLoop() {
+      if (!cheerRafId && cheerCtx && !prefersReducedMotion()) {
+        cheerRafId = requestAnimationFrame(stepCheerCanvas);
+      }
+    }
+
+    function getCardCenter(childId) {
+      const el = document.getElementById('lane-card-' + childId);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height * 0.42, rect: r, visible: (r.bottom > 0 && r.top < window.innerHeight) };
+    }
+
+    function launchCheerFireworks(targetChildId, fromChildId) {
+      if (!cheerCanvas || !cheerCtx || prefersReducedMotion()) return;
+      const dst = getCardCenter(targetChildId) || { x: window.innerWidth / 2, y: window.innerHeight * 0.4 };
+      const pCfg = CHILD_CONFIG[fromChildId] || CHILD_CONFIG[targetChildId] || CHILD_CONFIG.nellie;
+      const cols = pCfg.confetti;
+      for (let i = 0; i < 3; i++) {
+        const offsetX = (i - 1) * 58;
+        const startX = dst.x + offsetX * 0.65 + (Math.random() - 0.5) * 30;
+        const targetX = dst.x + offsetX;
+        const targetY = Math.max(90, dst.y - 30 - i * 18);
+        cheerFXItems.push({
+          type: 'rocket',
+          x: startX,
+          y: window.innerHeight + 20,
+          tx: targetX,
+          ty: targetY,
+          vx: (targetX - startX) / 28,
+          vy: (targetY - (window.innerHeight + 20)) / 28,
+          color: cols[i % cols.length],
+          colors: cols,
+          delay: i * 9
+        });
+      }
+      ensureCheerLoop();
+    }
+
+    function launchCheerConfettiCannon(targetChildId, fromChildId) {
+      if (!cheerCanvas || !cheerCtx || prefersReducedMotion()) return;
+      const dst = getCardCenter(targetChildId) || { x: window.innerWidth / 2, y: window.innerHeight * 0.45 };
+      const pCfg = CHILD_CONFIG[fromChildId] || CHILD_CONFIG[targetChildId] || CHILD_CONFIG.nellie;
+      const shapes = fromChildId === 'rocky' ? ['leaf', 'star'] : (fromChildId === 'riley' ? ['bolt', 'star'] : ['heart', 'star']);
+      for (let side = -1; side <= 1; side += 2) {
+        const ox = dst.x + side * Math.min(180, window.innerWidth * 0.28);
+        const oy = Math.min(window.innerHeight - 20, dst.y + 120);
+        for (let i = 0; i < 18; i++) {
+          const speed = 5 + Math.random() * 6.5;
+          const angle = side < 0 ? (-Math.PI * 0.36 + (Math.random() - 0.5) * 0.65) : (-Math.PI * 0.64 + (Math.random() - 0.5) * 0.65);
+          cheerFXItems.push({
+            type: 'cannonShape',
+            shape: shapes[i % shapes.length],
+            x: ox,
+            y: oy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.22,
+            flip: Math.random() * Math.PI * 2,
+            vflip: 0.14 + Math.random() * 0.18,
+            size: 7 + Math.random() * 5,
+            color: pCfg.confetti[i % pCfg.confetti.length],
+            life: 85 + Math.floor(Math.random() * 35)
+          });
+        }
+      }
+      sfx.pop();
+      ensureCheerLoop();
+    }
+
+    function launchCheerRainbowBeam(targetChildId, fromChildId) {
+      if (!cheerCanvas || !cheerCtx || prefersReducedMotion()) return;
+      const dst = getCardCenter(targetChildId) || { x: window.innerWidth / 2, y: window.innerHeight * 0.45 };
+      const srcRaw = getCardCenter(fromChildId);
+      let sx = 0, sy = window.innerHeight * 0.35;
+      if (srcRaw && fromChildId !== targetChildId && srcRaw.visible) {
+        sx = srcRaw.x;
+        sy = srcRaw.y;
+      } else {
+        sx = (dst.x < window.innerWidth / 2) ? window.innerWidth - 10 : 10;
+        sy = Math.max(80, dst.y - 60);
+      }
+      cheerFXItems.push({
+        type: 'rainbowBeam',
+        sx: sx,
+        sy: sy,
+        tx: dst.x,
+        ty: dst.y,
+        progress: 0,
+        life: 62
+      });
+      ensureCheerLoop();
+    }
+
+    function drawCannonShape(ctx, p) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.scale(Math.max(0.22, Math.abs(Math.cos(p.flip))), 1);
+      ctx.fillStyle = p.color;
+      const s = p.size;
+      if (p.shape === 'heart') {
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.4);
+        ctx.bezierCurveTo(-s, -s * 0.4, -s * 0.6, -s, 0, -s * 0.35);
+        ctx.bezierCurveTo(s * 0.6, -s, s, -s * 0.4, 0, s * 0.4);
+        ctx.fill();
+      } else if (p.shape === 'leaf') {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s * 0.9, s * 0.42, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.shape === 'bolt') {
+        ctx.beginPath();
+        ctx.moveTo(s * 0.2, -s);
+        ctx.lineTo(-s * 0.5, 0);
+        ctx.lineTo(s * 0.05, 0);
+        ctx.lineTo(-s * 0.25, s);
+        ctx.lineTo(s * 0.55, -s * 0.1);
+        ctx.lineTo(0, -s * 0.1);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        for (let k = 0; k < 5; k++) {
+          const a = (k * Math.PI * 2) / 5 - Math.PI / 2;
+          const b = a + Math.PI / 5;
+          if (k === 0) ctx.moveTo(Math.cos(a) * s, Math.sin(a) * s);
+          else ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+          ctx.lineTo(Math.cos(b) * s * 0.42, Math.sin(b) * s * 0.42);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function stepCheerCanvas() {
+      if (!cheerCtx || !cheerCanvas) { cheerRafId = null; return; }
+      cheerCtx.clearRect(0, 0, cheerCanvas.width, cheerCanvas.height);
+      for (let i = cheerFXItems.length - 1; i >= 0; i--) {
+        const p = cheerFXItems[i];
+        if (p.type === 'rocket') {
+          if (p.delay > 0) { p.delay--; continue; }
+          p.x += p.vx;
+          p.y += p.vy;
+          cheerCtx.fillStyle = p.color;
+          cheerCtx.beginPath();
+          cheerCtx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+          cheerCtx.fill();
+          cheerCtx.strokeStyle = p.color;
+          cheerCtx.lineWidth = 3;
+          cheerCtx.globalAlpha = 0.5;
+          cheerCtx.beginPath();
+          cheerCtx.moveTo(p.x, p.y);
+          cheerCtx.lineTo(p.x - p.vx * 3.5, p.y - p.vy * 3.5);
+          cheerCtx.stroke();
+          cheerCtx.globalAlpha = 1;
+          if (p.y <= p.ty) {
+            cheerFXItems.splice(i, 1);
+            sfx.bloop(520 + Math.random() * 260);
+            for (let k = 0; k < 22; k++) {
+              const a = (Math.PI * 2 * k) / 22 + (Math.random() * 0.2);
+              const sp = 2 + Math.random() * 3.8;
+              cheerFXItems.push({
+                type: 'fwSpark',
+                x: p.tx,
+                y: p.ty,
+                vx: Math.cos(a) * sp,
+                vy: Math.sin(a) * sp,
+                color: p.colors[k % p.colors.length],
+                life: 44 + Math.floor(Math.random() * 18)
+              });
+            }
+          }
+        } else if (p.type === 'fwSpark') {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.08;
+          p.vx *= 0.97;
+          p.life--;
+          if (p.life <= 0) { cheerFXItems.splice(i, 1); continue; }
+          cheerCtx.globalAlpha = Math.max(0, p.life / 55);
+          cheerCtx.fillStyle = p.color;
+          cheerCtx.beginPath();
+          cheerCtx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
+          cheerCtx.fill();
+          cheerCtx.globalAlpha = 1;
+        } else if (p.type === 'cannonShape') {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.14;
+          p.vx *= 0.985;
+          p.rot += p.vrot;
+          p.flip += p.vflip;
+          p.life--;
+          if (p.life <= 0 || p.y > cheerCanvas.height + 40) { cheerFXItems.splice(i, 1); continue; }
+          cheerCtx.globalAlpha = Math.min(1, p.life / 25);
+          drawCannonShape(cheerCtx, p);
+          cheerCtx.globalAlpha = 1;
+        } else if (p.type === 'rainbowBeam') {
+          p.life--;
+          if (p.life <= 0) { cheerFXItems.splice(i, 1); continue; }
+          const prevProg = p.progress;
+          p.progress = Math.min(1, p.progress + 0.08);
+          if (prevProg < 1 && p.progress >= 1) {
+            sfx.sparkle();
+            for (let k = 0; k < 20; k++) {
+              const a = (Math.PI * 2 * k) / 20;
+              cheerFXItems.push({
+                type: 'fwSpark',
+                x: p.tx,
+                y: p.ty,
+                vx: Math.cos(a) * (3 + Math.random() * 3),
+                vy: Math.sin(a) * (3 + Math.random() * 3),
+                color: ['#ec4899', '#fde047', '#38bdf8', '#10b981', '#a855f7'][k % 5],
+                life: 40
+              });
+            }
+          }
+          const curX = p.sx + (p.tx - p.sx) * p.progress;
+          const curY = p.sy + (p.ty - p.sy) * p.progress;
+          const cx = (p.sx + p.tx) / 2;
+          const cy = Math.min(p.sy, p.ty) - 95;
+          const bands = ['#f43f5e', '#fb923c', '#fde047', '#4ade80', '#38bdf8', '#a855f7'];
+          const alpha = Math.min(1, p.life / 18);
+          cheerCtx.globalAlpha = alpha * 0.88;
+          for (let b = 0; b < bands.length; b++) {
+            cheerCtx.strokeStyle = bands[b];
+            cheerCtx.lineWidth = 6;
+            cheerCtx.lineCap = 'round';
+            const off = (b - 2.5) * 6;
+            cheerCtx.beginPath();
+            cheerCtx.moveTo(p.sx, p.sy + off);
+            cheerCtx.quadraticCurveTo(cx, cy + off, curX, curY + off);
+            cheerCtx.stroke();
+          }
+          cheerCtx.globalAlpha = 1;
+        }
+      }
+      if (cheerFXItems.length > 0) {
+        cheerRafId = requestAnimationFrame(stepCheerCanvas);
+      } else {
+        cheerRafId = null;
+      }
+    }
+
+    function triggerCheerBurst(targetChildId, fromChildId, playAudio, tierOverride) {
       const palette = {
         rocky: { glyphs: ['🍃', '✨', '💚', '⭐'], colors: ['#10b981', '#84cc16', '#bef264'] },
         riley: { glyphs: ['⚡', '💙', '✨', '💠'], colors: ['#2563eb', '#38bdf8', '#7dd3fc'] },
         nellie: { glyphs: ['⭐', '💖', '✨', '🌟'], colors: ['#ec4899', '#f9a8d4', '#fde047'] }
       };
       const p = palette[fromChildId] || palette[targetChildId] || palette.nellie;
+      const tier = tierOverride || resolveEffectiveCheerTier(fromChildId || targetChildId);
       spawnLaneSpecks(targetChildId, p.glyphs, p.colors);
+      if (tier === 'fireworks') launchCheerFireworks(targetChildId, fromChildId);
+      else if (tier === 'confetti') launchCheerConfettiCannon(targetChildId, fromChildId);
+      else if (tier === 'rainbow') launchCheerRainbowBeam(targetChildId, fromChildId);
       const wrap = document.getElementById('pet-wrap-' + targetChildId);
       if (wrap) {
         wrap.classList.remove('animate-cheer-wobble');
@@ -3336,13 +3625,27 @@
       return renderPetStage(childId, false);
     }
 
-    function renderEggSVG(childId, crackLevel = 0, sizeClass = 'w-20 h-24') {
+    function renderEggSVG(childId, crackLevel = 0, sizeClass = 'w-20 h-24', skinOverride) {
       const cfg = CHILD_CONFIG[childId];
-      const glow = crackLevel >= 3 ? `filter: drop-shadow(0 0 18px ${cfg.secondary});` : crackLevel > 0 ? `filter: drop-shadow(0 8px 14px rgba(0,0,0,0.55));` : `filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45));`;
+      const skin = skinOverride || resolveEffectiveEggSkin(childId);
+      const skinImgCls = skin === 'lava' ? 'egg-img-lava'
+        : (skin === 'crystal' ? 'egg-img-crystal'
+          : (skin === 'nebula' ? 'egg-img-nebula'
+            : (skin === 'disco' ? 'egg-img-disco' : '')));
+      const skinOverlayCls = skin === 'lava' ? 'egg-lava-overlay'
+        : (skin === 'crystal' ? 'egg-crystal-overlay'
+          : (skin === 'nebula' ? 'egg-nebula-overlay'
+            : (skin === 'disco' ? 'egg-disco-overlay' : '')));
+      const glow = skinImgCls ? '' : (crackLevel >= 3 ? `filter: drop-shadow(0 0 18px ${cfg.secondary});` : crackLevel > 0 ? `filter: drop-shadow(0 8px 14px rgba(0,0,0,0.55));` : `filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45));`);
       const crackOpacity = Math.min(1, crackLevel * 0.25);
+      const maskUrl = "url('" + cfg.eggImage + "')";
+      const overlayHtml = skinOverlayCls
+        ? `<div class="egg-shader-mask ${skinOverlayCls}" style="-webkit-mask-image:${maskUrl};mask-image:${maskUrl};"></div>`
+        : '';
       return `
         <div class="relative ${sizeClass} flex items-center justify-center">
-          <img src="${cfg.eggImage}" alt="${cfg.name}'s Egg" class="w-full h-full object-contain select-none pointer-events-none" style="${glow}" />
+          <img src="${cfg.eggImage}" alt="${cfg.name}'s Egg" class="w-full h-full object-contain select-none pointer-events-none ${skinImgCls}" style="${glow}" draggable="false" />
+          ${overlayHtml}
           ${crackLevel > 0 ? `
             <svg viewBox="0 0 100 120" class="absolute top-0 right-0 bottom-0 left-0 w-full h-full pointer-events-none">
               <path d="M50 28 L42 46 L56 58 L44 76 L58 92" fill="none" stroke="#ffffff" stroke-width="${2.2 + crackLevel * 0.5}" stroke-linecap="round" stroke-linejoin="round" opacity="${crackOpacity}" />
@@ -3377,6 +3680,51 @@
       container.innerHTML = '';
       container.appendChild(el);
       setTimeout(() => { if (el.parentNode) el.remove(); }, 4200);
+    }
+
+    // ===== WAVE B PART 4: Compact Vector Trophy Shelf =====
+    const TROPHY_DEFS = [
+      { id: 'first-hatch', title: 'First Hatch', req: 'Hatched your very first egg!', svg: '<svg viewBox="0 0 28 28" class="w-5 h-5"><ellipse cx="14" cy="15" rx="8" ry="10" fill="#fbbf24" stroke="#fef08a" stroke-width="1.5"/><path d="M9 13 L13 16 L16 12 L19 16" fill="none" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/></svg>' },
+      { id: 'egg-explorer', title: 'Egg Explorer', req: 'Hatched 3 eggs!', svg: '<svg viewBox="0 0 28 28" class="w-5 h-5"><path d="M14 3 L16.8 9.2 L23.5 9.8 L18.4 14.2 L19.9 20.8 L14 17.3 L8.1 20.8 L9.6 14.2 L4.5 9.8 L11.2 9.2 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/></svg>' },
+      { id: 'island-legend', title: 'Island Legend', req: 'Hatched 5 eggs!', svg: '<svg viewBox="0 0 28 28" class="w-5 h-5"><path d="M14 3 L23 7 V14 C23 19.5 19 23.2 14 25 C9 23.2 5 19.5 5 14 V7 Z" fill="#a855f7" stroke="#fde047" stroke-width="1.6"/><path d="M9 15 L11.5 11 L14 14 L16.5 11 L19 15 Z" fill="#fde047"/></svg>' },
+      { id: 'amber-hunter', title: 'Amber Collector', req: 'Earned 10+ Magic Amber!', svg: '<svg viewBox="0 0 28 28" class="w-5 h-5"><polygon points="14,3 23,11 19,24 9,24 5,11" fill="#f59e0b" stroke="#fef08a" stroke-width="1.5"/><polygon points="14,7 18,12 16,20 12,20 10,12" fill="#fde68a" opacity="0.6"/></svg>' },
+      { id: 'style-star', title: 'Style Star', req: 'Wear a prop + pick any Magic style!', svg: '<svg viewBox="0 0 28 28" class="w-5 h-5"><circle cx="14" cy="14" r="10" fill="#ec4899" stroke="#fbcfe8" stroke-width="1.4"/><path d="M14 7 L15.8 11.5 L20.5 12 L17 15 L18 19.8 L14 17.3 L10 19.8 L11 15 L7.5 12 L12.2 11.5 Z" fill="#fef08a"/></svg>' },
+      { id: 'dinocorn-team', title: 'Dinocorn Team', req: 'Hatched 1+ shared Nest hybrid!', svg: '<svg viewBox="0 0 28 28" class="w-5 h-5"><path d="M14 3 L20 22 L8 22 Z" fill="url(#trophyHornGrad)" stroke="#ffffff" stroke-width="1.2"/><defs><linearGradient id="trophyHornGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#10b981"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#ec4899"/></linearGradient></defs></svg>' }
+    ];
+
+    function isTrophyEarned(childId, trophyId) {
+      if (previewAllMagic) return true;
+      const st = appState.children[childId];
+      if (!st) return false;
+      const h = Math.max(0, parseInt(st.eggsHatched, 10) || 0);
+      const amber = Math.max(0, parseInt(st.amberTotal, 10) || 0);
+      if (trophyId === 'first-hatch') return h >= 1;
+      if (trophyId === 'egg-explorer') return h >= 3;
+      if (trophyId === 'island-legend') return h >= 5;
+      if (trophyId === 'amber-hunter') return amber >= 10;
+      if (trophyId === 'style-star') {
+        const hasProp = Array.isArray(st.equippedCosmetics) && st.equippedCosmetics.length >= 1;
+        const m = getChildMagic(childId);
+        const hasMagic = (m.finish !== 'classic' || m.aura !== 'none' || m.frame !== 'classic' || m.weather !== 'ambient' || m.voiceFx !== 'normal' || m.eggSkin !== 'auto' || m.cheerTier !== 'auto');
+        return hasProp && hasMagic;
+      }
+      if (trophyId === 'dinocorn-team') {
+        return Array.isArray(appState.unlockedHybrids) && appState.unlockedHybrids.length >= 1;
+      }
+      return false;
+    }
+
+    function renderTrophyShelf(childId) {
+      let earnedCount = 0;
+      const badges = TROPHY_DEFS.map(function(t) {
+        const earned = isTrophyEarned(childId, t.id);
+        if (earned) earnedCount++;
+        return '<button type="button" data-trophy-id="' + t.id + '" data-trophy-child="' + childId + '" class="trophy-medal-btn ' + (earned ? 'trophy-medal-earned' : 'trophy-medal-locked') + '" title="' + escapeHtml(t.title) + '" aria-label="' + escapeHtml(t.title) + '">' + t.svg + '</button>';
+      }).join('');
+      return '<div class="trophy-shelf-strip relative" style="z-index: 8;">'
+        + '<span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-200/90 whitespace-nowrap">🏅 ' + earnedCount + '/6</span>'
+        + '<div class="flex items-center gap-1">' + badges + '</div>'
+        + '</div>';
     }
 
     function renderAll() {
@@ -3643,6 +3991,11 @@
           + '</div>';
       } else if (magicDrawerTab === 'frame') {
         tabBody = '<div class="w-full flex flex-col gap-3">'
+          + '<div><div class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">🥚 Shader Egg Skin</div>'
+          + renderMagicOptionGrid(childId, 'eggSkin', eff.eggSkin) + '</div>'
+          + '<div><div class="flex items-center justify-between mb-1.5"><span class="text-xs font-bold uppercase tracking-wider text-slate-300">🎆 Cheer Cannon Tier</span>'
+          + '<button type="button" data-test-cheer-fx="' + childId + '" class="px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold shadow">Test Cheer FX</button></div>'
+          + renderMagicOptionGrid(childId, 'cheerTier', eff.cheerTier) + '</div>'
           + '<div><div class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">🖼️ Collector Card Frame</div>'
           + renderMagicOptionGrid(childId, 'frame', eff.frame) + '</div>'
           + '<div><div class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">🫧 Habitat Weather Toy</div>'
@@ -3906,14 +4259,364 @@
       }, 120);
     }
 
-    function launchChildMiniGame(childId, onComplete) {
+    function launchChildMiniGame(childId, onComplete, opts) {
+      const options = opts || {};
+      const st = appState.children[childId];
+      const h = st ? Math.max(0, parseInt(st.eggsHatched, 10) || 0) : 0;
+      const mode = options.forceGame || (['stomp', 'rub', 'charge', 'orbs'][h % 4]);
+      const isDryRun = Boolean(options.dryRun);
+      let completed = false;
+      const safeDone = function() {
+        if (completed) return;
+        completed = true;
+        if (isDryRun) {
+          showToast('🎮 Dry-run complete! (No state saved)', CHILD_CONFIG[childId].confetti);
+          return;
+        }
+        if (typeof onComplete === 'function') onComplete();
+      };
+      if (mode === 'rub') startRubEggMiniGame(childId, safeDone, isDryRun);
+      else if (mode === 'charge') startHoldChargeMiniGame(childId, safeDone, isDryRun);
+      else if (mode === 'orbs') startEnergyOrbsMiniGame(childId, safeDone, isDryRun);
+      else startStompAndCrack(childId, safeDone, isDryRun);
+    }
+
+    // Egg #2 (eggsHatched % 4 === 1): Rub-to-Uncover (Canvas Scratch-Off)
+    function startRubEggMiniGame(childId, onComplete, isDryRun) {
       const cfg = CHILD_CONFIG[childId];
-      const pick = cfg.miniGames[Math.floor(Math.random() * cfg.miniGames.length)];
-      if (pick === 'stomp') startStompAndCrack(childId, onComplete);
-      else if (pick === 'dig') startFossilDig(childId, onComplete);
-      else if (pick === 'trace') startStarTrace(childId, onComplete);
-      else if (pick === 'bubbles') startBubblePop(childId, onComplete);
-      else startCrystalMelody(childId, onComplete);
+      const themeTitle = childId === 'rocky' ? '🍃 Rub Off Jungle Mud!' : (childId === 'riley' ? '❄️ Rub Off Ice Frost!' : '☁️ Rub Off Cloud Foam!');
+      const circ = 2 * Math.PI * 108;
+      openModal(`
+        <div class="p-6 flex flex-col items-center text-center gap-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-2xl font-bold font-display text-white">${themeTitle}</h3>
+            ${isDryRun ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">DRY RUN</span>' : ''}
+          </div>
+          <p class="text-xs sm:text-sm font-bold ${cfg.accentText}">Rub with your finger to uncover the egg!</p>
+          <div class="relative w-64 h-64 flex items-center justify-center no-touch-callout">
+            <svg viewBox="0 0 240 240" class="absolute top-0 right-0 bottom-0 left-0 w-full h-full pointer-events-none" style="transform: rotate(-90deg);">
+              <circle cx="120" cy="120" r="108" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="10"/>
+              <circle id="rub-ring" cx="120" cy="120" r="108" fill="none" stroke="${cfg.primary}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ}"/>
+            </svg>
+            <div class="relative w-52 h-52 rounded-full overflow-hidden flex items-center justify-center bg-slate-950/90 border-2 border-white/15">
+              <div class="pointer-events-none select-none">${renderEggSVG(childId, 1, 'w-40 h-44')}</div>
+              <canvas id="rub-egg-canvas" width="208" height="208" class="absolute top-0 right-0 bottom-0 left-0 w-full h-full no-touch-callout cursor-pointer"></canvas>
+            </div>
+          </div>
+          <div id="rub-pct" class="font-display text-xl font-bold text-white">0% Uncovered</div>
+          <button type="button" data-close-modal class="text-xs text-slate-400 hover:text-slate-200 underline">Cancel</button>
+        </div>
+      `, 'max-w-md');
+
+      const canvas = document.getElementById('rub-egg-canvas');
+      const ctx = canvas.getContext('2d');
+      const ring = document.getElementById('rub-ring');
+      const pctLabel = document.getElementById('rub-pct');
+      if (childId === 'rocky') {
+        ctx.fillStyle = '#4d3522';
+        ctx.fillRect(0, 0, 208, 208);
+        for (let i = 0; i < 65; i++) {
+          ctx.fillStyle = i % 3 === 0 ? '#15803d' : (i % 2 === 0 ? '#3b2617' : '#65462c');
+          ctx.beginPath();
+          ctx.arc(Math.random() * 208, Math.random() * 208, 6 + Math.random() * 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, 60); ctx.quadraticCurveTo(100, 120, 208, 40); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(10, 165); ctx.quadraticCurveTo(110, 95, 200, 175); ctx.stroke();
+      } else if (childId === 'riley') {
+        const g = ctx.createLinearGradient(0, 0, 208, 208);
+        g.addColorStop(0, '#bae6fd'); g.addColorStop(0.5, '#38bdf8'); g.addColorStop(1, '#1d4ed8');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 208, 208);
+        for (let i = 0; i < 55; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.68)' : 'rgba(186,230,253,0.5)';
+          ctx.beginPath();
+          ctx.arc(Math.random() * 208, Math.random() * 208, 4 + Math.random() * 11, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        const g = ctx.createLinearGradient(0, 0, 208, 208);
+        g.addColorStop(0, '#fce7f3'); g.addColorStop(0.5, '#f9a8d4'); g.addColorStop(1, '#e9d5ff');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 208, 208);
+        for (let i = 0; i < 50; i++) {
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(253,224,71,0.72)' : 'rgba(255,255,255,0.78)';
+          ctx.beginPath();
+          ctx.arc(Math.random() * 208, Math.random() * 208, 6 + Math.random() * 13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      let isDrawing = false;
+      let done = false;
+      let lastSampleAt = 0;
+      let lastSoundAt = 0;
+
+      function sampleCleared() {
+        const img = ctx.getImageData(0, 0, 208, 208).data;
+        let total = 0;
+        let cleared = 0;
+        for (let y = 8; y < 200; y += 10) {
+          for (let x = 8; x < 200; x += 10) {
+            total++;
+            const idx = (y * 208 + x) * 4 + 3;
+            if (img[idx] < 60) cleared++;
+          }
+        }
+        return total > 0 ? Math.round((cleared / total) * 100) : 0;
+      }
+
+      function eraseAt(clientX, clientY) {
+        if (done) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = ((clientX - rect.left) / Math.max(1, rect.width)) * 208;
+        const y = ((clientY - rect.top) / Math.max(1, rect.height)) * 208;
+        ctx.globalCompositeOperation = 'destination-out';
+        const rad = 38;
+        const brush = ctx.createRadialGradient(x, y, rad * 0.45, x, y, rad);
+        brush.addColorStop(0, 'rgba(0,0,0,1)');
+        brush.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = brush;
+        ctx.beginPath();
+        ctx.arc(x, y, rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        const now = Date.now();
+        if (now - lastSoundAt > 180) {
+          lastSoundAt = now;
+          sfx.bloop(580 + Math.random() * 240);
+        }
+        if (now - lastSampleAt > 120) {
+          lastSampleAt = now;
+          const pct = sampleCleared();
+          const dispPct = Math.min(100, Math.round((pct / 68) * 100));
+          if (ring) ring.style.strokeDashoffset = String(circ * (1 - dispPct / 100));
+          if (pctLabel) pctLabel.textContent = dispPct + '% Uncovered';
+          if (pct >= 68 && !done) {
+            done = true;
+            ctx.clearRect(0, 0, 208, 208);
+            if (ring) ring.style.strokeDashoffset = '0';
+            if (pctLabel) pctLabel.textContent = '100% CRACKED!';
+            playSound('egg-crack');
+            launchConfetti(cfg.confetti, 95);
+            setTimeout(function() { closeModal(true); onComplete(); }, 340);
+          }
+        }
+      }
+
+      canvas.addEventListener('pointerdown', function(e) {
+        e.preventDefault();
+        isDrawing = true;
+        if (canvas.setPointerCapture && e.pointerId !== undefined) {
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        eraseAt(e.clientX, e.clientY);
+      });
+      canvas.addEventListener('pointermove', function(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        eraseAt(e.clientX, e.clientY);
+      });
+      const stopDraw = function() { isDrawing = false; };
+      canvas.addEventListener('pointerup', stopDraw);
+      canvas.addEventListener('pointercancel', stopDraw);
+    }
+
+    // Egg #3 (eggsHatched % 4 === 2): Hold-to-Charge Mega Hatch
+    function startHoldChargeMiniGame(childId, onComplete, isDryRun) {
+      const cfg = CHILD_CONFIG[childId];
+      const circ = 2 * Math.PI * 108;
+      openModal(`
+        <div class="p-6 flex flex-col items-center text-center gap-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-2xl font-bold font-display text-white">⚡ Hold to Charge!</h3>
+            ${isDryRun ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">DRY RUN</span>' : ''}
+          </div>
+          <p class="text-xs sm:text-sm font-bold ${cfg.accentText}">Press &amp; hold the egg until it glows 100%!</p>
+          <div id="charge-stage" class="relative w-64 h-64 flex items-center justify-center no-touch-callout cursor-pointer select-none">
+            <svg viewBox="0 0 240 240" class="absolute top-0 right-0 bottom-0 left-0 w-full h-full pointer-events-none" style="transform: rotate(-90deg);">
+              <circle cx="120" cy="120" r="108" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="12"/>
+              <circle id="charge-ring" cx="120" cy="120" r="108" fill="none" stroke="${cfg.secondary}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ}"/>
+            </svg>
+            <div id="charge-egg-wrap" class="no-touch-callout pointer-events-none">${renderEggSVG(childId, 2, 'w-44 h-48')}</div>
+          </div>
+          <div id="charge-pct" class="font-display text-2xl font-bold text-white">0%</div>
+          <button type="button" data-close-modal class="text-xs text-slate-400 hover:text-slate-200 underline">Cancel</button>
+        </div>
+      `, 'max-w-md');
+
+      const stage = document.getElementById('charge-stage');
+      const eggWrap = document.getElementById('charge-egg-wrap');
+      const ring = document.getElementById('charge-ring');
+      const pctLabel = document.getElementById('charge-pct');
+      let charge = 0;
+      let holding = false;
+      let done = false;
+      let lastTs = performance.now();
+      let osc = null;
+      let oscGain = null;
+      let rafId = null;
+
+      function stopOsc() {
+        if (osc) {
+          try { osc.stop(); } catch (_) {}
+          try { osc.disconnect(); } catch (_) {}
+          osc = null;
+        }
+        if (oscGain) {
+          try { oscGain.disconnect(); } catch (_) {}
+          oscGain = null;
+        }
+      }
+
+      function startOsc() {
+        if (!sfx.canPlay()) return;
+        sfx.unlock();
+        const out = sfx.getOutputNode();
+        if (!sfx.ctx || !out || osc) return;
+        try {
+          osc = sfx.ctx.createOscillator();
+          oscGain = sfx.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(180 + charge * 520, sfx.ctx.currentTime);
+          oscGain.gain.setValueAtTime(0.08, sfx.ctx.currentTime);
+          osc.connect(oscGain);
+          oscGain.connect(out);
+          osc.start();
+        } catch (_) { stopOsc(); }
+      }
+
+      function tick(now) {
+        if (done || !document.body.contains(stage)) { stopOsc(); return; }
+        const dt = Math.min(0.08, (now - lastTs) / 1000);
+        lastTs = now;
+        if (holding) {
+          charge = Math.min(1, charge + dt / 2.4);
+          if (osc && sfx.ctx) {
+            try { osc.frequency.setValueAtTime(180 + charge * 620, sfx.ctx.currentTime); } catch (_) {}
+          }
+          const jx = (Math.random() - 0.5) * 14 * charge;
+          const jy = (Math.random() - 0.5) * 10 * charge;
+          if (eggWrap) eggWrap.style.transform = 'translate(' + jx.toFixed(1) + 'px,' + jy.toFixed(1) + 'px) scale(' + (1 + charge * 0.14).toFixed(2) + ')';
+        } else {
+          charge = Math.max(0, charge - dt * 0.25);
+          if (eggWrap) eggWrap.style.transform = 'scale(' + (1 + charge * 0.08).toFixed(2) + ')';
+        }
+        if (ring) ring.style.strokeDashoffset = String(circ * (1 - charge));
+        if (pctLabel) pctLabel.textContent = Math.round(charge * 100) + '%';
+
+        if (charge >= 1 && !done) {
+          done = true;
+          stopOsc();
+          playSound('egg-crack');
+          launchConfetti(cfg.confetti, 100);
+          setTimeout(function() { closeModal(true); onComplete(); }, 280);
+          return;
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      stage.addEventListener('pointerdown', function(e) {
+        e.preventDefault();
+        holding = true;
+        startOsc();
+      });
+      const release = function() { holding = false; stopOsc(); };
+      stage.addEventListener('pointerup', release);
+      stage.addEventListener('pointercancel', release);
+      stage.addEventListener('pointerleave', release);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    // Egg #4 (eggsHatched % 4 === 3): Catch the Energy Orbs
+    function startEnergyOrbsMiniGame(childId, onComplete, isDryRun) {
+      const cfg = CHILD_CONFIG[childId];
+      let caught = 0;
+      const total = 5;
+      let done = false;
+      openModal(`
+        <div class="p-6 flex flex-col items-center text-center gap-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-2xl font-bold font-display text-white">🔮 Catch 5 Energy Orbs!</h3>
+            ${isDryRun ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">DRY RUN</span>' : ''}
+          </div>
+          <p class="text-xs sm:text-sm font-bold ${cfg.accentText}">Tap all 5 orbiting orbs to power up the egg!</p>
+          <div id="orbs-arena" class="relative w-72 h-72 flex items-center justify-center rounded-3xl bg-slate-950/70 border border-white/10 overflow-hidden no-touch-callout">
+            <svg id="orbs-beam-svg" viewBox="0 0 288 288" class="absolute top-0 right-0 bottom-0 left-0 w-full h-full pointer-events-none" style="z-index: 3;"></svg>
+            <div id="orbs-egg-wrap" class="pointer-events-none relative" style="z-index: 2;">${renderEggSVG(childId, 0, 'w-32 h-36')}</div>
+          </div>
+          <div id="orbs-count" class="font-display text-xl font-bold text-white">0 / ${total} Orbs</div>
+          <button type="button" data-close-modal class="text-xs text-slate-400 hover:text-slate-200 underline">Cancel</button>
+        </div>
+      `, 'max-w-md');
+
+      const arena = document.getElementById('orbs-arena');
+      const beamSvg = document.getElementById('orbs-beam-svg');
+      const eggWrap = document.getElementById('orbs-egg-wrap');
+      const countLabel = document.getElementById('orbs-count');
+      const orbs = [];
+      const orbEmoji = childId === 'rocky' ? '🍃' : (childId === 'riley' ? '⚡' : '⭐');
+
+      for (let i = 0; i < total; i++) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'energy-orb-btn border-2 border-white shadow-xl text-2xl';
+        el.style.background = 'radial-gradient(circle at 30% 30%, #ffffff, ' + cfg.secondary + ', ' + cfg.primary + ')';
+        el.style.zIndex = '5';
+        el.textContent = orbEmoji;
+        const orbData = { el: el, angle: (Math.PI * 2 * i) / total, rx: 102, ry: 96, alive: true };
+        el.addEventListener('pointerdown', function(e) {
+          e.preventDefault();
+          if (done || !orbData.alive) return;
+          orbData.alive = false;
+          const ox = 144 + Math.cos(orbData.angle) * orbData.rx;
+          const oy = 144 + Math.sin(orbData.angle) * orbData.ry;
+          el.remove();
+          caught++;
+          playSound('egg-tap');
+          sfx.crystal(caught);
+          if (beamSvg) {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', String(ox));
+            line.setAttribute('y1', String(oy));
+            line.setAttribute('x2', '144');
+            line.setAttribute('y2', '144');
+            line.setAttribute('stroke', cfg.secondary);
+            line.setAttribute('stroke-width', '8');
+            line.setAttribute('stroke-linecap', 'round');
+            beamSvg.appendChild(line);
+            setTimeout(function() { if (line.parentNode) line.remove(); }, 300);
+          }
+          if (eggWrap) eggWrap.innerHTML = renderEggSVG(childId, Math.min(3, Math.ceil((caught / total) * 3)), 'w-32 h-36');
+          if (countLabel) countLabel.textContent = caught + ' / ' + total + ' Orbs';
+          if (caught >= total && !done) {
+            done = true;
+            playSound('egg-crack');
+            launchConfetti(cfg.confetti, 100);
+            setTimeout(function() { closeModal(true); onComplete(); }, 340);
+          }
+        });
+        arena.appendChild(el);
+        orbs.push(orbData);
+      }
+
+      let lastTs = performance.now();
+      function orbit(now) {
+        if (done || !document.body.contains(arena)) return;
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        for (let i = 0; i < orbs.length; i++) {
+          const o = orbs[i];
+          if (!o.alive) continue;
+          o.angle += dt * 1.15;
+          o.el.style.left = (144 + Math.cos(o.angle) * o.rx) + 'px';
+          o.el.style.top = (144 + Math.sin(o.angle) * o.ry) + 'px';
+        }
+        requestAnimationFrame(orbit);
+      }
+      requestAnimationFrame(orbit);
     }
 
     function startStompAndCrack(childId, onComplete) {
@@ -4776,6 +5479,13 @@
         closeModal();
         startDinocornDisco(true);
       });
+      modalContent.querySelectorAll('[data-dry-run-game]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const gameMode = btn.dataset.dryRunGame;
+          const cid = btn.dataset.dryRunChild || 'rocky';
+          launchChildMiniGame(cid, null, { forceGame: gameMode, dryRun: true });
+        });
+      });
       const confirmDay1Btn = document.getElementById('btn-confirm-day1-reset');
       if (confirmDay1Btn) confirmDay1Btn.addEventListener('click', async () => {
         confirmDay1Btn.disabled = true;
@@ -5012,17 +5722,33 @@
         return;
       }
 
+      // Trophy Shelf medal tap popover toast
+      const trophyBtn = e.target.closest('[data-trophy-id]');
+      if (trophyBtn) {
+        const tid = trophyBtn.dataset.trophyId;
+        const cid = trophyBtn.dataset.trophyChild;
+        const def = TROPHY_DEFS.find(function(x) { return x.id === tid; });
+        if (def) {
+          const earned = isTrophyEarned(cid, tid);
+          if (earned) playSound('sparkle');
+          else sfx.playTone(220, 0.08, 'triangle', 0.12, 0);
+          showToast((earned ? '🏅 ' : '🔒 ') + def.title + ' — ' + def.req, CHILD_CONFIG[cid].confetti);
+        }
+        return;
+      }
+
       // Sibling "Send a Cheer" burst (zero cost, 2.5s Firestore cooldown)
       const cheerBtn = e.target.closest('[data-cheer-to]');
       if (cheerBtn) {
         const toChild = cheerBtn.dataset.cheerTo;
         const fromChild = cheerBtn.dataset.cheerFrom || toChild;
-        triggerCheerBurst(toChild, fromChild, true);
+        const tier = resolveEffectiveCheerTier(fromChild);
+        triggerCheerBurst(toChild, fromChild, true, tier);
         const nowTs = Date.now();
         if (nowTs - lastCheerSentAt >= 2500) {
           lastCheerSentAt = nowTs;
           const cheerId = 'ch-' + nowTs + '-' + fromChild;
-          appState.lastCheer = { id: cheerId, from: fromChild, to: toChild, ts: nowTs };
+          appState.lastCheer = { id: cheerId, from: fromChild, fromId: fromChild, to: toChild, tier: tier, ts: nowTs };
           lastSeenCheerId = cheerId;
           saveState();
         }
@@ -5262,6 +5988,17 @@
         const fx = getChildVoiceFx(cid);
         sfx.playVoice('voice-' + cid + '-praise', 0, true, 0, fx);
         showToast('🎙️ Playing ' + CHILD_CONFIG[cid].name + ' (' + fx + ')');
+        return;
+      }
+
+      const testCheerBtn = e.target.closest('[data-test-cheer-fx]');
+      if (testCheerBtn) {
+        const cid = testCheerBtn.dataset.testCheerFx;
+        const tier = resolveEffectiveCheerTier(cid);
+        closeModal();
+        setTimeout(function() {
+          triggerCheerBurst(cid, cid, true, tier);
+        }, 80);
         return;
       }
 

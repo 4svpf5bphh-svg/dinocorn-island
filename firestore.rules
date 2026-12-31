@@ -49,13 +49,15 @@ rules_version = '2';
 //       - wishGems: number (required, 0..100000)
 //       - unlockedCosmetics: list (required, max 50 items)
 //       - equippedCosmetics: list (required, max 50 items)
-//       - magic: map (optional, keys subset of: finish, aura, frame, weather, voiceFx, favTrick)
+//       - magic: map (optional, keys subset of: finish, aura, frame, weather, voiceFx, favTrick, eggSkin, cheerTier)
 //           - finish: string (optional, 'classic' | 'holo' | 'gold' | 'crystal' | 'glow')
 //           - aura: string (optional, 'none' | 'elemental' | 'starlight' | 'plasma')
 //           - frame: string (optional, 'classic' | 'molten' | 'voltage' | 'rosegold' | 'prism')
 //           - weather: string (optional, 'ambient' | 'bubbles' | 'fireflies' | 'meteors')
 //           - voiceFx: string (optional, 'normal' | 'chipmunk' | 'giant' | 'robot')
 //           - favTrick: string (optional, 'bounce' | 'jelly' | 'rocket' | 'signature')
+//           - eggSkin: string (optional, 'auto' | 'classic' | 'lava' | 'crystal' | 'nebula' | 'disco')
+//           - cheerTier: string (optional, 'auto' | 'sparkle' | 'fireworks' | 'confetti' | 'rainbow')
 //   - rewards: list (required, max 100 items) - Reward store catalog
 //   - vouchers: list (required, max 1000 items) - Claimed reward vouchers
 //   - logs: list (required, max 2000 items) - Parent award/undo history
@@ -70,6 +72,8 @@ rules_version = '2';
 //       - from: string (required, 'rocky' | 'riley' | 'nellie')
 //       - to: string (required, 'rocky' | 'riley' | 'nellie')
 //       - ts: number (required, >= 0)
+//       - tier: string (optional, 'sparkle' | 'fireworks' | 'confetti' | 'rainbow')
+//       - fromId: string (optional, 'rocky' | 'riley' | 'nellie')
 //   - lastDisco: map | null (optional) - Latest Dinocorn Disco event
 //       - id: string (required, 1..60 chars)
 //       - ts: number (required, >= 0)
@@ -124,7 +128,7 @@ service cloud.firestore {
     }
 
     function isValidMagic(m) {
-      let keys = ['finish', 'aura', 'frame', 'weather', 'voiceFx', 'favTrick'];
+      let keys = ['finish', 'aura', 'frame', 'weather', 'voiceFx', 'favTrick', 'eggSkin', 'cheerTier'];
       return m is map &&
         m.keys().hasOnly(keys) &&
         (!('finish' in m) || (m.finish is string && m.finish in ['classic', 'holo', 'gold', 'crystal', 'glow'])) &&
@@ -132,7 +136,9 @@ service cloud.firestore {
         (!('frame' in m) || (m.frame is string && m.frame in ['classic', 'molten', 'voltage', 'rosegold', 'prism'])) &&
         (!('weather' in m) || (m.weather is string && m.weather in ['ambient', 'bubbles', 'fireflies', 'meteors'])) &&
         (!('voiceFx' in m) || (m.voiceFx is string && m.voiceFx in ['normal', 'chipmunk', 'giant', 'robot'])) &&
-        (!('favTrick' in m) || (m.favTrick is string && m.favTrick in ['bounce', 'jelly', 'rocket', 'signature']));
+        (!('favTrick' in m) || (m.favTrick is string && m.favTrick in ['bounce', 'jelly', 'rocket', 'signature'])) &&
+        (!('eggSkin' in m) || (m.eggSkin is string && m.eggSkin in ['auto', 'classic', 'lava', 'crystal', 'nebula', 'disco'])) &&
+        (!('cheerTier' in m) || (m.cheerTier is string && m.cheerTier in ['auto', 'sparkle', 'fireworks', 'confetti', 'rainbow']));
     }
 
     function isValidChildState(child) {
@@ -197,16 +203,19 @@ service cloud.firestore {
     }
 
     function isValidCheer(cheer) {
-      let keys = ['id', 'from', 'to', 'ts'];
+      let required = ['id', 'from', 'to', 'ts'];
+      let allowed = ['id', 'from', 'to', 'ts', 'tier', 'fromId'];
       let childKeys = ['rocky', 'riley', 'nellie'];
       return cheer == null || (
         cheer is map &&
-        cheer.keys().hasOnly(keys) &&
-        cheer.keys().hasAll(keys) &&
+        cheer.keys().hasOnly(allowed) &&
+        cheer.keys().hasAll(required) &&
         isBoundedString(cheer.id, 1, 60) &&
         cheer.from is string && cheer.from in childKeys &&
         cheer.to is string && cheer.to in childKeys &&
-        (cheer.ts is int || cheer.ts is float) && cheer.ts >= 0
+        (cheer.ts is int || cheer.ts is float) && cheer.ts >= 0 &&
+        (!('tier' in cheer) || (cheer.tier is string && cheer.tier in ['sparkle', 'fireworks', 'confetti', 'rainbow'])) &&
+        (!('fromId' in cheer) || (cheer.fromId is string && cheer.fromId in childKeys))
       );
     }
 
