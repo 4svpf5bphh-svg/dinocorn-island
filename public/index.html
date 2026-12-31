@@ -869,6 +869,169 @@
       animation: musicNoteFloat 1.5s ease-out forwards;
     }
 
+    /* ===== WAVE B: Shader Eggs, Cheer Cannons, Trophy Shelf & Mini-Games ===== */
+    #cheer-cannon-canvas {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9500;
+      display: none;
+    }
+
+    .no-touch-callout {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    /* Silhouette-Masked Egg Skins */
+    .egg-shader-mask {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      pointer-events: none;
+      -webkit-mask-size: contain;
+      mask-size: contain;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      -webkit-mask-position: center;
+      mask-position: center;
+    }
+
+    @keyframes eggLavaPulse {
+      0%, 100% { opacity: 0.62; background-position: 0% 50%; }
+      50% { opacity: 0.92; background-position: 100% 50%; }
+    }
+    .egg-lava-overlay {
+      background: linear-gradient(135deg, rgba(234,88,12,0.72), rgba(251,191,36,0.78), rgba(220,38,38,0.68), rgba(253,224,71,0.75));
+      background-size: 240% 240%;
+      mix-blend-mode: color-dodge;
+      animation: eggLavaPulse 2.6s ease-in-out infinite;
+    }
+    .egg-img-lava {
+      filter: saturate(1.45) contrast(1.08) drop-shadow(0 0 14px rgba(249, 115, 22, 0.8));
+    }
+
+    .egg-crystal-overlay {
+      background: linear-gradient(125deg, rgba(224,242,254,0.0) 15%, rgba(125,211,252,0.78) 38%, rgba(255,255,255,0.95) 50%, rgba(165,243,252,0.62) 64%, rgba(224,242,254,0.0) 85%);
+      background-size: 240% 240%;
+      mix-blend-mode: screen;
+      animation: holoSweep 3.1s ease-in-out infinite;
+    }
+    .egg-img-crystal {
+      filter: saturate(0.6) hue-rotate(155deg) brightness(1.18) drop-shadow(0 0 14px rgba(125, 211, 252, 0.85));
+    }
+
+    @keyframes eggNebulaDrift {
+      0% { background-position: 0% 0%; }
+      50% { background-position: 100% 100%; }
+      100% { background-position: 0% 0%; }
+    }
+    .egg-nebula-overlay {
+      background: radial-gradient(circle at 28% 30%, rgba(255,255,255,0.9) 0%, transparent 10%),
+                  radial-gradient(circle at 72% 62%, rgba(253,224,71,0.85) 0%, transparent 8%),
+                  radial-gradient(circle at 52% 22%, rgba(186,230,253,0.9) 0%, transparent 7%),
+                  linear-gradient(145deg, rgba(88,28,135,0.72), rgba(236,72,153,0.65), rgba(37,99,235,0.72));
+      background-size: 190% 190%;
+      mix-blend-mode: screen;
+      opacity: 0.88;
+      animation: eggNebulaDrift 5.5s ease-in-out infinite;
+    }
+    .egg-img-nebula {
+      filter: saturate(1.3) hue-rotate(-15deg) drop-shadow(0 0 16px rgba(192, 132, 252, 0.85));
+    }
+
+    .egg-disco-overlay {
+      background: conic-gradient(from var(--frame-angle), rgba(251,191,36,0.78), rgba(236,72,153,0.72), rgba(56,189,248,0.78), rgba(16,185,129,0.72), rgba(253,224,71,0.82), rgba(251,191,36,0.78));
+      mix-blend-mode: color-dodge;
+      opacity: 0.85;
+      animation: frameAngleSpin 3.4s linear infinite;
+    }
+    .egg-img-disco {
+      filter: brightness(1.12) saturate(1.35) drop-shadow(0 0 16px rgba(250, 204, 21, 0.9));
+    }
+
+    /* Compact Vector Trophy Shelf */
+    .trophy-shelf-strip {
+      min-height: 36px;
+      border-radius: 0.95rem;
+      background: rgba(2, 6, 23, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .trophy-medal-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, filter 0.2s ease, opacity 0.2s ease;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 2px;
+    }
+    .trophy-medal-btn:active { transform: scale(0.88); }
+    .trophy-medal-locked {
+      filter: grayscale(1) brightness(0.6);
+      opacity: 0.36;
+      border-style: dashed;
+    }
+    .trophy-medal-earned {
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.45);
+      border-color: rgba(253, 224, 71, 0.65);
+    }
+
+    @keyframes orbOrbitPulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.1); }
+    }
+    .energy-orb-btn {
+      position: absolute;
+      width: 56px;
+      height: 56px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translate(-50%, -50%);
+      animation: orbOrbitPulse 1.4s ease-in-out infinite;
+      cursor: pointer;
+    }
+
+    @keyframes awardArmedPulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.9), 0 0 18px rgba(251, 191, 36, 0.55); }
+      50% { box-shadow: 0 0 0 3px rgba(254, 240, 138, 1), 0 0 26px rgba(251, 191, 36, 0.85); }
+    }
+    .award-btn-armed {
+      border-color: #fde047 !important;
+      background-color: rgba(245, 158, 11, 0.28) !important;
+      animation: awardArmedPulse 0.95s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .egg-lava-overlay,
+      .egg-crystal-overlay,
+      .egg-nebula-overlay,
+      .egg-disco-overlay,
+      .energy-orb-btn,
+      .award-btn-armed {
+        animation: none !important;
+      }
+    }
+
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -884,8 +1047,8 @@
 </head>
 <body class="bg-[#0f172a] text-slate-50 flex flex-col" style="min-height: 100vh; min-height: 100dvh;">
 
-  <canvas id="confetti-canvas"></canvas>
-  <canvas id="cheer-cannon-canvas"></canvas>
+  <canvas id="confetti-canvas" style="position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999;"></canvas>
+  <canvas id="cheer-cannon-canvas" style="display:none;position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9500;"></canvas>
 
   <!-- Friendly Sound Unlock Splash Overlay (iPad Safari Audio Guardrail) -->
   <div id="wakeup-overlay" class="safe-modal-overlay modal-backdrop-fixed flex flex-col text-center bg-slate-950/95 backdrop-blur-md" style="z-index: 70;">
@@ -2319,13 +2482,43 @@
       );
     }
 
-    const BUILD_TAG = 'wave-b-tactile-v1';
+    const BUILD_TAG = 'wave-b-hotfix-v1';
     const isHatching = { rocky: false, riley: false, nellie: false };
     let lastLocalWriteAt = 0;
     let confirmAdjustHatch = null; // { childId, delta: -1 | 1 }
     let prevAmberSnapshot = null;
     let savedScrollY = 0;
     let modalScrollLocked = false;
+    let armedAwardKey = null;
+    let armedAwardTimerId = null;
+
+    function disarmAwardButton(shouldRerender) {
+      if (armedAwardTimerId) {
+        clearTimeout(armedAwardTimerId);
+        armedAwardTimerId = null;
+      }
+      const had = Boolean(armedAwardKey);
+      armedAwardKey = null;
+      if (shouldRerender && had && activeParentTab === 'award' && !modalRoot.classList.contains('hidden')) {
+        openParentDashboard();
+      }
+    }
+
+    function armAwardButton(key) {
+      if (armedAwardTimerId) {
+        clearTimeout(armedAwardTimerId);
+        armedAwardTimerId = null;
+      }
+      armedAwardKey = key;
+      armedAwardTimerId = setTimeout(function() {
+        armedAwardKey = null;
+        armedAwardTimerId = null;
+        if (activeParentTab === 'award' && !modalRoot.classList.contains('hidden')) {
+          openParentDashboard();
+        }
+      }, 4000);
+      openParentDashboard();
+    }
 
     function getEggTargetForHatchCount(eggsHatched) {
       const h = Math.max(0, parseInt(eggsHatched, 10) || 0);
@@ -2362,6 +2555,9 @@
       method: 'init',
       listener: 'connecting',
       lastError: '',
+      lastSaveAt: null,
+      lastSaveOk: null,
+      lastSaveError: '',
       reconnectAttempt: 0,
       pollInFlight: false
     };
@@ -2375,6 +2571,14 @@
       const t = syncDiag.lastSyncAt
         ? new Date(syncDiag.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
         : 'Never';
+      const saveTime = syncDiag.lastSaveAt
+        ? new Date(syncDiag.lastSaveAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        : 'None yet';
+      const saveBadge = syncDiag.lastSaveOk === true
+        ? ('<span class="text-emerald-300 font-extrabold">OK</span> (' + escapeHtml(saveTime) + ')')
+        : (syncDiag.lastSaveOk === false
+          ? ('<span class="text-rose-300 font-extrabold">Save Error: ' + escapeHtml(syncDiag.lastSaveError || 'failed') + '</span>')
+          : '<span class="text-slate-400">None yet</span>');
       const errHtml = syncDiag.lastError
         ? ('<div class="text-[10px] text-rose-300 break-words mt-0.5">Error: ' + escapeHtml(syncDiag.lastError) + '</div>')
         : '';
@@ -2383,6 +2587,7 @@
         + '<span>Last: ' + escapeHtml(t) + ' · Method: <span class="text-sky-300">' + escapeHtml(syncDiag.method) + '</span></span>'
         + '<span>Listener: <span class="' + (syncDiag.listener === 'live' ? 'text-emerald-300' : (syncDiag.listener === 'error' ? 'text-rose-300' : 'text-amber-300')) + '">' + escapeHtml(syncDiag.listener) + '</span></span>'
         + '</div>'
+        + '<div class="text-[11px] font-bold text-slate-200 mt-0.5">Last Save: ' + saveBadge + '</div>'
         + errHtml;
     }
 
@@ -2528,6 +2733,7 @@
     resizeCheerCanvas();
 
     function ensureCheerLoop() {
+      if (cheerCanvas) cheerCanvas.style.display = 'block';
       if (!cheerRafId && cheerCtx && !prefersReducedMotion()) {
         cheerRafId = requestAnimationFrame(stepCheerCanvas);
       }
@@ -2771,6 +2977,7 @@
         cheerRafId = requestAnimationFrame(stepCheerCanvas);
       } else {
         cheerRafId = null;
+        if (cheerCanvas) cheerCanvas.style.display = 'none';
       }
     }
 
@@ -3116,6 +3323,67 @@
       });
     }
 
+    function buildFirestoreChildPayload(c, includeMagic) {
+      const safe = {
+        amberTotal: Math.max(0, Number(c && c.amberTotal) || 0),
+        eggProgress: Math.max(0, Number(c && c.eggProgress) || 0),
+        eggTarget: Math.max(1, Number(c && c.eggTarget) || 3),
+        eggsHatched: Math.max(0, Number(c && c.eggsHatched) || 0),
+        wishGems: Math.max(0, Number(c && c.wishGems) || 0),
+        unlockedCosmetics: Array.isArray(c && c.unlockedCosmetics) ? c.unlockedCosmetics.slice(0, 50) : [],
+        equippedCosmetics: Array.isArray(c && c.equippedCosmetics) ? c.equippedCosmetics.slice(0, 50) : []
+      };
+      if (includeMagic) {
+        safe.magic = normalizeMagic(c && c.magic);
+      }
+      return safe;
+    }
+
+    function buildFirestorePayload(st, includeOptional) {
+      const kids = st && st.children ? st.children : {};
+      const payload = {
+        parentPin: (typeof st.parentPin === 'string' && /^[0-9]{4}$/.test(st.parentPin)) ? st.parentPin : '1234',
+        nestDrops: Math.max(0, Number(st.nestDrops) || 0),
+        nestTarget: Math.max(1, Number(st.nestTarget) || 35),
+        unlockedHybrids: Array.isArray(st.unlockedHybrids) ? st.unlockedHybrids.slice(0, 20) : [],
+        lastCelebration: st.lastCelebration ? {
+          id: String(st.lastCelebration.id || Date.now()).slice(0, 50),
+          message: String(st.lastCelebration.message || 'Yay!').slice(0, 300),
+          colors: Array.isArray(st.lastCelebration.colors) ? st.lastCelebration.colors.slice(0, 20) : ['#ec4899']
+        } : null,
+        children: {
+          rocky: buildFirestoreChildPayload(kids.rocky, includeOptional),
+          riley: buildFirestoreChildPayload(kids.riley, includeOptional),
+          nellie: buildFirestoreChildPayload(kids.nellie, includeOptional)
+        },
+        rewards: Array.isArray(st.rewards) ? st.rewards.slice(0, 100) : [],
+        vouchers: Array.isArray(st.vouchers) ? st.vouchers.slice(0, 1000) : [],
+        logs: Array.isArray(st.logs) ? st.logs.slice(0, 2000) : []
+      };
+      if (includeOptional) {
+        payload.skyMode = (st.skyMode === 'dusk' || st.skyMode === 'sleepy') ? st.skyMode : 'day';
+        payload.quietMode = (st.quietMode === 'quiet' || st.quietMode === 'mute') ? st.quietMode : 'normal';
+        payload.autoSleepy = {
+          enabled: Boolean(st.autoSleepy && st.autoSleepy.enabled),
+          sleepHour: (st.autoSleepy && typeof st.autoSleepy.sleepHour === 'number') ? Math.max(0, Math.min(23, Math.round(st.autoSleepy.sleepHour))) : 19,
+          wakeHour: (st.autoSleepy && typeof st.autoSleepy.wakeHour === 'number') ? Math.max(0, Math.min(23, Math.round(st.autoSleepy.wakeHour))) : 7
+        };
+        payload.lastCheer = st.lastCheer ? {
+          id: String(st.lastCheer.id || ('ch-' + Date.now())).slice(0, 60),
+          from: (st.lastCheer.from === 'rocky' || st.lastCheer.from === 'riley' || st.lastCheer.from === 'nellie') ? st.lastCheer.from : 'nellie',
+          fromId: (st.lastCheer.fromId === 'rocky' || st.lastCheer.fromId === 'riley' || st.lastCheer.fromId === 'nellie') ? st.lastCheer.fromId : ((st.lastCheer.from === 'rocky' || st.lastCheer.from === 'riley' || st.lastCheer.from === 'nellie') ? st.lastCheer.from : 'nellie'),
+          to: (st.lastCheer.to === 'rocky' || st.lastCheer.to === 'riley' || st.lastCheer.to === 'nellie') ? st.lastCheer.to : 'nellie',
+          tier: (st.lastCheer.tier === 'sparkle' || st.lastCheer.tier === 'fireworks' || st.lastCheer.tier === 'confetti' || st.lastCheer.tier === 'rainbow') ? st.lastCheer.tier : 'sparkle',
+          ts: Math.max(0, Number(st.lastCheer.ts) || Date.now())
+        } : null;
+        payload.lastDisco = st.lastDisco ? {
+          id: String(st.lastDisco.id || ('disco-' + Date.now())).slice(0, 60),
+          ts: Math.max(0, Number(st.lastDisco.ts) || Date.now())
+        } : null;
+      }
+      return payload;
+    }
+
     async function saveState() {
       lastLocalWriteAt = Date.now();
       prevAmberSnapshot = {
@@ -3123,34 +3391,52 @@
         riley: (appState.children.riley && appState.children.riley.amberTotal) || 0,
         nellie: (appState.children.nellie && appState.children.nellie.amberTotal) || 0
       };
-      renderAll();
+      try {
+        renderAll();
+      } catch (renderErr) {
+        console.error('renderAll during saveState error:', renderErr);
+      }
       if (!db) return true;
       const docRef = doc(db, HOUSEHOLD_COLLECTION, roomCode);
+      const fullPayload = buildFirestorePayload(appState, true);
       try {
-        await setDoc(docRef, appState);
+        await setDoc(docRef, fullPayload);
+        syncDiag.lastSaveAt = Date.now();
+        syncDiag.lastSaveOk = true;
+        syncDiag.lastSaveError = '';
+        updateSyncDiagDom();
         return true;
       } catch (err) {
-        // Fallback if older strict firestore.rules are still deployed without optional atmosphere/cheer fields
+        // Fallback if older strict firestore.rules are deployed without optional/magic fields
         if (err && err.code === 'permission-denied') {
           try {
-            const legacyPayload = {
-              parentPin: appState.parentPin,
-              nestDrops: appState.nestDrops,
-              nestTarget: appState.nestTarget,
-              unlockedHybrids: appState.unlockedHybrids,
-              lastCelebration: appState.lastCelebration,
-              children: appState.children,
-              rewards: appState.rewards,
-              vouchers: appState.vouchers,
-              logs: appState.logs
-            };
+            const legacyPayload = buildFirestorePayload(appState, false);
             await setDoc(docRef, legacyPayload);
+            syncDiag.lastSaveAt = Date.now();
+            syncDiag.lastSaveOk = true;
+            syncDiag.lastSaveError = '';
+            updateSyncDiagDom();
             return true;
           } catch (err2) {
             console.error('Firestore fallback save error:', err2);
+            const code2 = (err2 && err2.code) ? String(err2.code) : 'unknown';
+            const msg2 = (err2 && err2.message) ? String(err2.message) : 'Fallback save failed';
+            syncDiag.lastSaveAt = Date.now();
+            syncDiag.lastSaveOk = false;
+            syncDiag.lastSaveError = code2 + ' — ' + msg2.slice(0, 120);
+            updateSyncDiagDom();
+            showToast('⚠️ Save failed (' + code2 + ')! Check Parent → Log & Lab → Sync Status.', ['#f43f5e', '#fb7185']);
+            return false;
           }
         }
         console.error('Firestore save error:', err);
+        const code = (err && err.code) ? String(err.code) : 'unknown';
+        const msg = (err && err.message) ? String(err.message) : 'Save failed';
+        syncDiag.lastSaveAt = Date.now();
+        syncDiag.lastSaveOk = false;
+        syncDiag.lastSaveError = code + ' — ' + msg.slice(0, 120);
+        updateSyncDiagDom();
+        showToast('⚠️ Save failed (' + code + ')! Check Parent → Log & Lab → Sync Status.', ['#f43f5e', '#fb7185']);
         return false;
       }
     }
@@ -3934,6 +4220,7 @@
       editingRewardId = null;
       editingRewardError = '';
       confirmAdjustHatch = null;
+      disarmAwardButton(false);
       if (!keepHatchLock) {
         isHatching.rocky = false;
         isHatching.riley = false;
@@ -4958,24 +5245,30 @@
       let bodyHtml = '';
 
       if (activeParentTab === 'award') {
+        const selectedNames = parentSelectedKids.map(function(id) { return CHILD_CONFIG[id] ? CHILD_CONFIG[id].name : id; }).join(' & ');
         bodyHtml = `
           <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-around text-xs font-bold mb-4">
             <div class="flex items-center gap-1.5 text-emerald-400">${renderTokenIcon('rocky', 'w-4 h-4')}<span>Rocky:</span><span>${'●'.repeat(Math.min(6, todayCounts.rocky)) || '○'}</span></div>
             <div class="flex items-center gap-1.5 text-sky-400">${renderTokenIcon('riley', 'w-4 h-4')}<span>Riley:</span><span>${'●'.repeat(Math.min(6, todayCounts.riley)) || '○'}</span></div>
             <div class="flex items-center gap-1.5 text-pink-300">${renderTokenIcon('nellie', 'w-4 h-4')}<span>Nellie:</span><span>${'●'.repeat(Math.min(6, todayCounts.nellie)) || '○'}</span></div>
           </div>
-          <div class="grid grid-cols-3 gap-2 mb-4">
+          <div class="grid grid-cols-3 gap-2 mb-3">
             ${['rocky', 'riley', 'nellie'].map(id => {
               const cfg = CHILD_CONFIG[id], sel = parentSelectedKids.includes(id);
               return `<button data-toggle-kid="${id}" class="btn-chunky py-2.5 px-3 rounded-2xl border-2 font-display font-bold text-sm transition-all ${sel ? `${cfg.btnBg} border-white shadow-lg` : 'bg-slate-800 border-slate-700 text-slate-400'}">${sel ? '✓ ' : ''}${cfg.name}</button>`;
             }).join('')}
           </div>
+          <div class="text-[11px] font-bold text-amber-200/90 text-center mb-2.5">Tap once to arm · Tap again to award <span class="text-white underline">${escapeHtml(selectedNames)}</span></div>
           <div class="grid grid-cols-2 gap-2.5 mb-3">
-            ${PRAISE_PRESETS.map(p => `<button data-award-preset="${p.id}" class="btn-chunky p-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left flex items-center gap-2.5"><span class="text-2xl">${p.icon}</span><div><div class="font-bold text-xs sm:text-sm text-white leading-tight">${p.label}</div><div class="text-[11px] text-slate-300 flex items-center gap-1 mt-0.5">${renderAmberIcon('w-3.5 h-3.5')}<span>+1 Amber</span><span>·</span>${renderTokenIcon(parentSelectedKids[0] || 'rocky', 'w-3.5 h-3.5')}<span>+1 Gem</span></div></div></button>`).join('')}
+            ${PRAISE_PRESETS.map(p => {
+              const key = 'preset:' + p.id;
+              const isArmed = armedAwardKey === key;
+              return `<button type="button" data-award-preset="${p.id}" class="btn-chunky p-3 rounded-2xl border-2 text-left flex items-center gap-2 transition-all ${isArmed ? 'award-btn-armed text-amber-100' : 'bg-slate-800 hover:bg-slate-700 border-slate-700'}"><span class="text-2xl shrink-0">${isArmed ? '✅' : p.icon}</span><div class="min-w-0 flex-1"><div class="font-bold text-xs sm:text-sm text-white leading-tight break-words">${isArmed ? ('Tap again to award ' + escapeHtml(selectedNames) + '!') : p.label}</div><div class="text-[11px] ${isArmed ? 'text-amber-200 font-bold' : 'text-slate-300'} flex items-center flex-wrap gap-x-1 gap-y-0.5 mt-0.5">${renderAmberIcon('w-3.5 h-3.5')}<span>+1 Amber</span><span>·</span>${renderTokenIcon(parentSelectedKids[0] || 'rocky', 'w-3.5 h-3.5')}<span>+1 Gem</span></div></div></button>`;
+            }).join('')}
           </div>
           <div class="grid grid-cols-2 gap-2.5 mb-4">
-            <button data-award-bonus="super" class="btn-chunky p-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-left"><div class="font-bold text-sm text-amber-300">🌟 Super Effort</div><div class="text-[11px] text-amber-200/90 flex items-center gap-1 mt-0.5">${renderAmberIcon('w-3.5 h-3.5')}<span>+2 Amber</span><span>· +2 Gems · +2 Nest</span></div></button>
-            <button data-award-bonus="teamwork" class="btn-chunky p-3 rounded-2xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-500/40 text-left"><div class="font-bold text-sm text-pink-200">🤝 Teamwork Spark</div><div class="text-[11px] text-pink-200/80">+1 Each +2 Extra Nest</div></button>
+            <button type="button" data-award-bonus="super" class="btn-chunky p-3 rounded-2xl border-2 text-left transition-all ${armedAwardKey === 'bonus:super' ? 'award-btn-armed' : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/40'}"><div class="font-bold text-xs sm:text-sm text-amber-300 leading-tight">${armedAwardKey === 'bonus:super' ? ('✅ Tap again to award ' + escapeHtml(selectedNames) + '!') : '🌟 Super Effort'}</div><div class="text-[11px] text-amber-200/90 flex items-center flex-wrap gap-x-1 mt-0.5">${renderAmberIcon('w-3.5 h-3.5')}<span>+2 Amber · +2 Gems · +2 Nest</span></div></button>
+            <button type="button" data-award-bonus="teamwork" class="btn-chunky p-3 rounded-2xl border-2 text-left transition-all ${armedAwardKey === 'bonus:teamwork' ? 'award-btn-armed' : 'bg-pink-500/20 hover:bg-pink-500/30 border-pink-500/40'}"><div class="font-bold text-xs sm:text-sm text-pink-200 leading-tight">${armedAwardKey === 'bonus:teamwork' ? '✅ Tap again for Teamwork Spark!' : '🤝 Teamwork Spark'}</div><div class="text-[11px] text-pink-200/80 mt-0.5">+1 Each · +2 Extra Nest</div></button>
           </div>
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="praise-note" type="text" placeholder="Optional 1-line note (e.g. Tidied Lego fast!)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-pink-400" />
@@ -5126,8 +5419,16 @@
               <button id="btn-reset-unlocks" type="button" class="btn-chunky py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 border text-xs font-bold">↺ Day 1 Fresh Start (Keep Rewards)</button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-              <button id="btn-toggle-magic-preview" type="button" class="btn-chunky py-2.5 px-3 rounded-xl border text-xs font-bold ${previewAllMagic ? 'bg-fuchsia-600 border-white text-white shadow-lg' : 'bg-fuchsia-500/20 hover:bg-fuchsia-500/30 border-fuchsia-400/50 text-fuchsia-200'}">✨ Preview All Wave A Magic (This Device): ${previewAllMagic ? 'ON' : 'OFF'}</button>
+              <button id="btn-toggle-magic-preview" type="button" class="btn-chunky py-2.5 px-3 rounded-xl border text-xs font-bold ${previewAllMagic ? 'bg-fuchsia-600 border-white text-white shadow-lg' : 'bg-fuchsia-500/20 hover:bg-fuchsia-500/30 border-fuchsia-400/50 text-fuchsia-200'}">✨ Preview All Magic &amp; Wave B (This Device): ${previewAllMagic ? 'ON' : 'OFF'}</button>
               <button id="btn-trigger-disco-lab" type="button" class="btn-chunky py-2.5 px-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-sky-500 border border-white/40 text-xs font-bold text-white shadow">🪩 Trigger Disco (12s)</button>
+            </div>
+            <div class="mt-2.5 pt-2.5 border-t border-slate-800">
+              <div class="text-[11px] font-bold text-cyan-300 uppercase tracking-wider mb-1.5">🎮 Dry-Run Hatch Mini-Games (No Save)</div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-dry-run-game="rub" data-dry-run-child="rocky" class="btn-chunky py-2 px-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/40 text-[11px] font-bold text-emerald-200">Test Rub Egg</button>
+                <button type="button" data-dry-run-game="charge" data-dry-run-child="riley" class="btn-chunky py-2 px-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/40 text-[11px] font-bold text-sky-200">Test Hold-Charge</button>
+                <button type="button" data-dry-run-game="orbs" data-dry-run-child="nellie" class="btn-chunky py-2 px-2 rounded-xl bg-pink-500/15 hover:bg-pink-500/30 border border-pink-400/40 text-[11px] font-bold text-pink-200">Test Energy Orbs</button>
+              </div>
             </div>
             ${confirmResetUnlocks ? `
               <div class="mt-2.5 p-3 rounded-2xl bg-rose-950/70 border-2 border-rose-400/80 flex flex-col gap-2 text-xs">
@@ -5230,25 +5531,41 @@
         activeParentTab = b.dataset.parentTab;
         editingRewardId = null;
         editingRewardError = '';
+        disarmAwardButton(false);
         openParentDashboard();
       }));
       modalContent.querySelectorAll('[data-toggle-kid]').forEach(b => b.addEventListener('click', () => {
         const id = b.dataset.toggleKid;
         if (parentSelectedKids.includes(id)) { if (parentSelectedKids.length > 1) parentSelectedKids = parentSelectedKids.filter(k => k !== id); }
         else parentSelectedKids.push(id);
+        disarmAwardButton(false);
         openParentDashboard();
       }));
       modalContent.querySelectorAll('[data-parent-name]').forEach(b => b.addEventListener('click', () => { parentName = b.dataset.parentName; openParentDashboard(); }));
       modalContent.querySelectorAll('[data-award-preset]').forEach(b => b.addEventListener('click', () => {
+        const key = 'preset:' + b.dataset.awardPreset;
+        if (armedAwardKey !== key) {
+          armAwardButton(key);
+          return;
+        }
+        disarmAwardButton(false);
         const preset = PRAISE_PRESETS.find(p => p.id === b.dataset.awardPreset);
+        if (!preset) return;
         const noteEl = document.getElementById('praise-note');
         const noteVal = noteEl ? noteEl.value.trim() : '';
         awardPraise(parentSelectedKids, preset.label, preset.amber, preset.gems, preset.nest, noteVal);
       }));
       modalContent.querySelectorAll('[data-award-bonus]').forEach(b => b.addEventListener('click', () => {
+        const kind = b.dataset.awardBonus;
+        const key = 'bonus:' + kind;
+        if (armedAwardKey !== key) {
+          armAwardButton(key);
+          return;
+        }
+        disarmAwardButton(false);
         const noteEl = document.getElementById('praise-note');
         const note = noteEl ? noteEl.value.trim() : '';
-        if (b.dataset.awardBonus === 'super') awardPraise(parentSelectedKids, 'Super Effort', 2, 2, 2, note);
+        if (kind === 'super') awardPraise(parentSelectedKids, 'Super Effort', 2, 2, 2, note);
         else awardPraise(parentSelectedKids, 'Teamwork Spark', 1, 1, 1, note, 2);
       }));
       modalContent.querySelectorAll('[data-voucher-act]').forEach(b => b.addEventListener('click', () => {
